@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Mania.Common.Ai" />
     <InternalsVisibleTo Include="Mania.Common.Tests" />
   </ItemGroup>
 

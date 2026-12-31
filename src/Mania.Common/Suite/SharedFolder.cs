@@ -16,6 +16,12 @@ public sealed class SharedFolder(string path)
     /// <summary>The suite theme and the register of installed programs, written by every program.</summary>
     public string SuiteFile => System.IO.Path.Combine(Path, "suite.json");
 
+    /// <summary>The AI engine, models and keys every program uses, written by every program.</summary>
+    public string AiFile => System.IO.Path.Combine(Path, "ai.json");
+
+    /// <summary>Where Ollama is kept unless ai.json names another folder.</summary>
+    public string OllamaFolder => System.IO.Path.Combine(Path, "ollama");
+
     public static SharedFolder Default
     {
         get

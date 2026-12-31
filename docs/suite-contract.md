@@ -11,8 +11,8 @@ and never in a way that breaks a program already installed: programs update at d
 |---|---|---|---|
 | `themes.json` | The theme catalogue | Theme Mania only | In use |
 | `suite.json` | The suite theme and the installed programs | Every program | In use |
-| `ai.json` | AI engine, models, keys | Every program | Agreed next, not used yet |
-| `ollama\` | One Ollama and its models | Every program | Agreed next, not used yet |
+| `ai.json` | AI engine, models, keys, where Ollama is | Every program with AI | In use |
+| `ollama\` | One Ollama and its models, unless `ai.json` names another folder | Every program with AI | In use |
 
 A program running as a Windows service has a different user, so it sees a different folder. Services must not use it.
 System Mania's background service is one of these.
@@ -111,3 +111,55 @@ python -I engine/catalogue.py --shipped --out <mania-common>/src/Mania.Common/Th
   If there is no suite theme, or the program can't find it, it uses its default look.
 - When Theme Mania applies a theme to any Mania program it sets `theme`. It also sets that program's own setting, unless
   that is `suite`.
+
+## ai.json
+
+```json
+{
+  "format": 1,
+  "engine": "claude",
+  "engines": { "theme-mania": "openai" },
+  "services": {
+    "claude": { "key": "dpapi:...", "model": "claude-opus-5-6" },
+    "openai": { "key": "dpapi:...", "model": "...", "imageModel": "..." },
+    "custom": { "address": "http://localhost:1234/v1", "model": "..." }
+  },
+  "imageQuality": "high",
+  "ollama": { "folder": "D:\\Retro Mania Library\\ollama" },
+  "imported": { "retro-mania": "2026-12-31T12:00:00Z" }
+}
+```
+
+- `engine`: `ollama`, `claude`, `openai`, `gemini`, `openrouter` or `custom`. Missing until someone chooses, which means
+  `ollama`.
+- `engines`: a program that keeps an engine of its own, because it was using a different one when its settings were
+  brought in. Choosing another engine in that program sets `engine` for the suite and removes its entry here. Saving
+  settings without changing the engine changes neither.
+- A missing `model` or `imageModel` means the usual one, which each program knows. `address` is for `custom`, and for an
+  Ollama that is not on this PC.
+- `key` is `dpapi:` and base64: Windows DPAPI for the current user, with the entropy `Mania secrets v1` in UTF-8. A key is
+  never written any other way, and never logged. One that can't be read counts as missing.
+- `imageQuality`: OpenAI's picture quality, where the user changed it.
+- What one program alone uses stays in its own settings: Retro Mania's engines for game info and media, its limits, and
+  every program's count of its AI use.
+
+### Bringing in a program's own settings
+
+Each program had AI settings of its own before this file. The first time it finds no entry for itself in `imported`, it
+fills in whatever is missing from its own settings, replacing nothing, and adds the entry, all in one change. From then on
+it uses this file. It leaves its own settings where they are, so an older version still works, but forgets its own copy of
+a key when the user changes or clears that key.
+
+When `ai.json` can't be read, is newer, or can't be written, the program goes on using its own settings.
+
+### Ollama
+
+- `ollama.folder` holds `ollama.exe`, and the models in `models`. If it is missing or has no `ollama.exe`, look in the
+  shared folder's `ollama\`.
+- Retro Mania used to keep Ollama in its library folder. If that is on the same drive as the shared folder, Retro Mania
+  moves it to `ollama\` by renaming it. If it is on another drive, or is running, it stays where it is and is recorded.
+  Models are never copied or downloaded again.
+- To use it: if anything answers on `http://localhost:11434`, use that, whoever started it. If not, start `ollama.exe serve`
+  from the folder, with `OLLAMA_MODELS` set to its `models` folder.
+- A program stops only the Ollama it started, when it closes. Another program may have been using it, so check that it
+  answers before each piece of work, and start it again if it doesn't.

@@ -19,11 +19,34 @@ internal static class SharedJson
     {
         try
         {
-            return JsonNode.Parse(File.ReadAllText(file)) as JsonObject;
+            return Patiently(() =>
+            {
+                // Shared in full, so that reading never stops another program swapping in a new file.
+                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream);
+                return JsonNode.Parse(reader.ReadToEnd()) as JsonObject;
+            });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
             return null;
+        }
+    }
+
+    /// <summary>Tries again a few times when Windows refuses because another program has the file at that moment.</summary>
+    private static T Patiently<T>(Func<T> work)
+    {
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                return work();
+            }
+            catch (Exception e) when (i < 5 && (e is IOException or UnauthorizedAccessException)
+                && e is not (FileNotFoundException or DirectoryNotFoundException))
+            {
+                Thread.Sleep(20);
+            }
         }
     }
 
@@ -38,7 +61,8 @@ internal static class SharedJson
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            while (!Take(held))
+            var refused = 0;
+            while (!Take(held, ref refused))
             {
                 if (DateTime.UtcNow >= until)
                     return false;
@@ -56,8 +80,11 @@ internal static class SharedJson
                 return false;
             change(root);
             File.WriteAllText(file + ".new", root.ToJsonString(Written));
-            File.Move(file + ".new", file, overwrite: true);
-            return true;
+            return Patiently(() =>
+            {
+                File.Move(file + ".new", file, overwrite: true);
+                return true;
+            });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -75,22 +102,30 @@ internal static class SharedJson
         }
     }
 
-    private static bool Take(string held)
+    /// <summary>How many times in a row making the lock may fail with no lock to be seen, before it counts as impossible.</summary>
+    private const int MostRefusals = 10;
+
+    private static bool Take(string held, ref int refused)
     {
         try
         {
             using var _ = new FileStream(held, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             return true;
         }
-        catch (IOException) when (File.Exists(held))
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            if (DateTime.UtcNow - File.GetLastWriteTimeUtc(held) > Abandoned)
+            var made = File.GetLastWriteTimeUtc(held);
+            // No file (which reads as the year 1601): the other program let go just after this one looked, or
+            // Windows is still deleting it. Only when that keeps happening is it a folder that can't be written.
+            if (made.Year <= 1601)
+            {
+                if (++refused >= MostRefusals)
+                    throw;
+                return false;
+            }
+            refused = 0;
+            if (DateTime.UtcNow - made > Abandoned)
                 File.Delete(held);
-            return false;
-        }
-        catch (UnauthorizedAccessException) when (File.Exists(held))
-        {
-            // Windows answers this way for a moment while another program is deleting the file.
             return false;
         }
     }

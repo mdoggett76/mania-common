@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="src/Mania.Common/Mania.Common.csproj" />
+  <Project Path="src/Mania.Common.Ai/Mania.Common.Ai.csproj" />
+  <Project Path="tests/Mania.Common.Ai.Tests/Mania.Common.Ai.Tests.csproj" />
   <Project Path="tests/Mania.Common.Tests/Mania.Common.Tests.csproj" />
 </Solution>
