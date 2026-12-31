@@ -6,6 +6,8 @@ Code and file formats shared by the Mania programs: [Retro Mania](https://github
 - [`docs/suite-contract.md`](docs/suite-contract.md) sets out the files the programs share on a PC.
 - `src/Mania.Common` is the C# library: the theme catalogue, the suite theme and the register of installed programs.
   It has no interface code and no packages, so any program can use it.
+- `src/Mania.Common.Ai` is for the programs that use AI: the clients for each service, the shared AI settings, Ollama, the
+  model lists, usage counts and key protection.
 
 The C# programs take this repository as a git submodule in their `common` folder. After cloning one of them:
 
