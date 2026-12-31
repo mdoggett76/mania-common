@@ -146,10 +146,10 @@ public sealed class AiSettingsTests : IDisposable
         Assert.Equal(own, OllamaHome.Settle(ai, own, shared));
         Assert.Equal(own, ai.OllamaFolder);
 
-        // The library was moved, and Ollama with it: the record is put right.
+        // The library was copied elsewhere, and Ollama with it: the record is put right though the old copy is still there.
         var later = Path.Combine(_temp.Folder.Path, "moved", "ollama");
-        Directory.CreateDirectory(Path.GetDirectoryName(later)!);
-        Directory.Move(own, later);
+        Directory.CreateDirectory(later);
+        File.Copy(Path.Combine(own, "ollama.exe"), Path.Combine(later, "ollama.exe"));
         Assert.Equal(later, OllamaHome.Settle(ai, later, shared));
         Assert.Equal(later, ai.OllamaFolder);
     }

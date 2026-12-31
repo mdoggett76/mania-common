@@ -12,7 +12,10 @@ public static class OllamaHome
     /// <param name="shared">The suite's usual folder for it.</param>
     public static string Settle(AiSettings settings, string own, string shared)
     {
-        if (settings.OllamaFolder is { } recorded && IsThere(recorded))
+        // A copy in the program's own folder comes before a recorded one elsewhere: the folder was moved, and the old
+        // one is about to be deleted.
+        if (settings.OllamaFolder is { } recorded && IsThere(recorded)
+            && (string.Equals(recorded, shared, StringComparison.OrdinalIgnoreCase) || !IsThere(own)))
             return recorded;
         if (IsThere(shared))
         {
