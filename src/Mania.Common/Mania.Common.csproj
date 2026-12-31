@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- No interface code and no packages here: every Mania program uses this, whatever it is drawn with. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Product>Mania common library</Product>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The catalogue as Theme Mania last wrote it, for a PC without Theme Mania. See docs/suite-contract.md. -->
+    <EmbeddedResource Include="Themes\themes.json" LogicalName="Mania.Common.themes.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mania.Common.Tests" />
+  </ItemGroup>
+
+</Project>

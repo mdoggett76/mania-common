@@ -1,0 +1,29 @@
+namespace Mania.Common.Suite;
+
+/// <summary>
+/// The folder every Mania program shares for the current Windows user: %LOCALAPPDATA%\Mania. The environment
+/// variable MANIA_SHARED names another, for tests. What is in it is set out in docs/suite-contract.md.
+/// </summary>
+public sealed class SharedFolder(string path)
+{
+    public const string Variable = "MANIA_SHARED";
+
+    public string Path { get; } = path;
+
+    /// <summary>The theme catalogue, written by Theme Mania only.</summary>
+    public string ThemesFile => System.IO.Path.Combine(Path, "themes.json");
+
+    /// <summary>The suite theme and the register of installed programs, written by every program.</summary>
+    public string SuiteFile => System.IO.Path.Combine(Path, "suite.json");
+
+    public static SharedFolder Default
+    {
+        get
+        {
+            var named = Environment.GetEnvironmentVariable(Variable);
+            return new(string.IsNullOrWhiteSpace(named)
+                ? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Mania")
+                : named);
+        }
+    }
+}
