@@ -1,0 +1,632 @@
+{
+ "upper_A": {
+  "char": "A",
+  "file": "upper_A.png",
+  "width": 252,
+  "height": 214,
+  "belowBaseline": -2
+ },
+ "upper_B": {
+  "char": "B",
+  "file": "upper_B.png",
+  "width": 185,
+  "height": 215,
+  "belowBaseline": 0
+ },
+ "upper_C": {
+  "char": "C",
+  "file": "upper_C.png",
+  "width": 208,
+  "height": 207,
+  "belowBaseline": -1
+ },
+ "upper_D": {
+  "char": "D",
+  "file": "upper_D.png",
+  "width": 190,
+  "height": 210,
+  "belowBaseline": 0
+ },
+ "upper_E": {
+  "char": "E",
+  "file": "upper_E.png",
+  "width": 157,
+  "height": 211,
+  "belowBaseline": 1
+ },
+ "upper_F": {
+  "char": "F",
+  "file": "upper_F.png",
+  "width": 163,
+  "height": 211,
+  "belowBaseline": 0
+ },
+ "upper_G": {
+  "char": "G",
+  "file": "upper_G.png",
+  "width": 217,
+  "height": 209,
+  "belowBaseline": 0
+ },
+ "upper_H": {
+  "char": "H",
+  "file": "upper_H.png",
+  "width": 205,
+  "height": 214,
+  "belowBaseline": 0
+ },
+ "upper_I": {
+  "char": "I",
+  "file": "upper_I.png",
+  "width": 105,
+  "height": 214,
+  "belowBaseline": 0
+ },
+ "upper_J": {
+  "char": "J",
+  "file": "upper_J.png",
+  "width": 161,
+  "height": 215,
+  "belowBaseline": 1
+ },
+ "upper_K": {
+  "char": "K",
+  "file": "upper_K.png",
+  "width": 179,
+  "height": 211,
+  "belowBaseline": -1
+ },
+ "upper_L": {
+  "char": "L",
+  "file": "upper_L.png",
+  "width": 157,
+  "height": 213,
+  "belowBaseline": 0
+ },
+ "upper_M": {
+  "char": "M",
+  "file": "upper_M.png",
+  "width": 243,
+  "height": 210,
+  "belowBaseline": 0
+ },
+ "upper_N": {
+  "char": "N",
+  "file": "upper_N.png",
+  "width": 201,
+  "height": 210,
+  "belowBaseline": -1
+ },
+ "upper_O": {
+  "char": "O",
+  "file": "upper_O.png",
+  "width": 225,
+  "height": 216,
+  "belowBaseline": 0
+ },
+ "upper_P": {
+  "char": "P",
+  "file": "upper_P.png",
+  "width": 171,
+  "height": 216,
+  "belowBaseline": 0
+ },
+ "upper_Q": {
+  "char": "Q",
+  "file": "upper_Q.png",
+  "width": 214,
+  "height": 217,
+  "belowBaseline": 2
+ },
+ "upper_R": {
+  "char": "R",
+  "file": "upper_R.png",
+  "width": 172,
+  "height": 218,
+  "belowBaseline": 2
+ },
+ "upper_S": {
+  "char": "S",
+  "file": "upper_S.png",
+  "width": 176,
+  "height": 214,
+  "belowBaseline": -1
+ },
+ "upper_T": {
+  "char": "T",
+  "file": "upper_T.png",
+  "width": 203,
+  "height": 215,
+  "belowBaseline": -1
+ },
+ "upper_U": {
+  "char": "U",
+  "file": "upper_U.png",
+  "width": 199,
+  "height": 219,
+  "belowBaseline": 1
+ },
+ "upper_V": {
+  "char": "V",
+  "file": "upper_V.png",
+  "width": 204,
+  "height": 217,
+  "belowBaseline": 1
+ },
+ "upper_W": {
+  "char": "W",
+  "file": "upper_W.png",
+  "width": 297,
+  "height": 213,
+  "belowBaseline": 0
+ },
+ "upper_X": {
+  "char": "X",
+  "file": "upper_X.png",
+  "width": 194,
+  "height": 215,
+  "belowBaseline": 1
+ },
+ "upper_Y": {
+  "char": "Y",
+  "file": "upper_Y.png",
+  "width": 205,
+  "height": 208,
+  "belowBaseline": -1
+ },
+ "upper_Z": {
+  "char": "Z",
+  "file": "upper_Z.png",
+  "width": 170,
+  "height": 211,
+  "belowBaseline": -2
+ },
+ "exclamation": {
+  "char": "!",
+  "file": "exclamation.png",
+  "width": 41,
+  "height": 247,
+  "belowBaseline": -3
+ },
+ "at": {
+  "char": "@",
+  "file": "at.png",
+  "width": 201,
+  "height": 237,
+  "belowBaseline": 1
+ },
+ "hash": {
+  "char": "#",
+  "file": "hash.png",
+  "width": 198,
+  "height": 214,
+  "belowBaseline": 0
+ },
+ "dollar": {
+  "char": "$",
+  "file": "dollar.png",
+  "width": 160,
+  "height": 279,
+  "belowBaseline": 25
+ },
+ "percent": {
+  "char": "%",
+  "file": "percent.png",
+  "width": 181,
+  "height": 236,
+  "belowBaseline": 2
+ },
+ "ampersand": {
+  "char": "&",
+  "file": "ampersand.png",
+  "width": 176,
+  "height": 231,
+  "belowBaseline": 2
+ },
+ "asterisk": {
+  "char": "*",
+  "file": "asterisk.png",
+  "width": 166,
+  "height": 193,
+  "belowBaseline": -24
+ },
+ "question": {
+  "char": "?",
+  "file": "question.png",
+  "width": 138,
+  "height": 230,
+  "belowBaseline": -3
+ },
+ "plus": {
+  "char": "+",
+  "file": "plus.png",
+  "width": 199,
+  "height": 179,
+  "belowBaseline": -43
+ },
+ "equals": {
+  "char": "=",
+  "file": "equals.png",
+  "width": 175,
+  "height": 98,
+  "belowBaseline": -81
+ },
+ "paren_left": {
+  "char": "(",
+  "file": "paren_left.png",
+  "width": 81,
+  "height": 265,
+  "belowBaseline": 3
+ },
+ "paren_right": {
+  "char": ")",
+  "file": "paren_right.png",
+  "width": 72,
+  "height": 267,
+  "belowBaseline": 5
+ },
+ "bracket_left": {
+  "char": "[",
+  "file": "bracket_left.png",
+  "width": 117,
+  "height": 262,
+  "belowBaseline": 0
+ },
+ "bracket_right": {
+  "char": "]",
+  "file": "bracket_right.png",
+  "width": 97,
+  "height": 260,
+  "belowBaseline": 0
+ },
+ "brace_left": {
+  "char": "{",
+  "file": "brace_left.png",
+  "width": 128,
+  "height": 259,
+  "belowBaseline": -1
+ },
+ "brace_right": {
+  "char": "}",
+  "file": "brace_right.png",
+  "width": 114,
+  "height": 261,
+  "belowBaseline": 0
+ },
+ "colon": {
+  "char": ":",
+  "file": "colon.png",
+  "width": 39,
+  "height": 116,
+  "belowBaseline": -9
+ },
+ "semicolon": {
+  "char": ";",
+  "file": "semicolon.png",
+  "width": 55,
+  "height": 172,
+  "belowBaseline": 44
+ },
+ "comma": {
+  "char": ",",
+  "file": "comma.png",
+  "width": 68,
+  "height": 84,
+  "belowBaseline": 49
+ },
+ "period": {
+  "char": ".",
+  "file": "period.png",
+  "width": 42,
+  "height": 38,
+  "belowBaseline": 10
+ },
+ "quote_double": {
+  "char": "\"",
+  "file": "quote_double.png",
+  "width": 107,
+  "height": 78,
+  "belowBaseline": -57
+ },
+ "apostrophe": {
+  "char": "'",
+  "file": "apostrophe.png",
+  "width": 41,
+  "height": 77,
+  "belowBaseline": -60
+ },
+ "pipe": {
+  "char": "|",
+  "file": "pipe.png",
+  "width": 42,
+  "height": 243,
+  "belowBaseline": 52
+ },
+ "backslash": {
+  "char": "\\",
+  "file": "backslash.png",
+  "width": 156,
+  "height": 211,
+  "belowBaseline": 32
+ },
+ "tilde": {
+  "char": "~",
+  "file": "tilde.png",
+  "width": 275,
+  "height": 85,
+  "belowBaseline": -30
+ },
+ "caret": {
+  "char": "^",
+  "file": "caret.png",
+  "width": 208,
+  "height": 137,
+  "belowBaseline": -24
+ },
+ "underscore": {
+  "char": "_",
+  "file": "underscore.png",
+  "width": 179,
+  "height": 40,
+  "belowBaseline": 25
+ },
+ "hyphen": {
+  "char": "-",
+  "file": "hyphen.png",
+  "width": 103,
+  "height": 37,
+  "belowBaseline": -58
+ },
+ "digit_1": {
+  "char": "1",
+  "file": "digit_1.png",
+  "width": 54,
+  "height": 208,
+  "belowBaseline": -3
+ },
+ "digit_2": {
+  "char": "2",
+  "file": "digit_2.png",
+  "width": 184,
+  "height": 210,
+  "belowBaseline": 0
+ },
+ "digit_3": {
+  "char": "3",
+  "file": "digit_3.png",
+  "width": 174,
+  "height": 213,
+  "belowBaseline": 3
+ },
+ "digit_4": {
+  "char": "4",
+  "file": "digit_4.png",
+  "width": 201,
+  "height": 200,
+  "belowBaseline": 0
+ },
+ "digit_5": {
+  "char": "5",
+  "file": "digit_5.png",
+  "width": 189,
+  "height": 204,
+  "belowBaseline": 0
+ },
+ "digit_6": {
+  "char": "6",
+  "file": "digit_6.png",
+  "width": 199,
+  "height": 202,
+  "belowBaseline": -1
+ },
+ "digit_7": {
+  "char": "7",
+  "file": "digit_7.png",
+  "width": 186,
+  "height": 204,
+  "belowBaseline": -3
+ },
+ "digit_8": {
+  "char": "8",
+  "file": "digit_8.png",
+  "width": 193,
+  "height": 208,
+  "belowBaseline": 0
+ },
+ "digit_9": {
+  "char": "9",
+  "file": "digit_9.png",
+  "width": 196,
+  "height": 208,
+  "belowBaseline": 0
+ },
+ "digit_0": {
+  "char": "0",
+  "file": "digit_0.png",
+  "width": 203,
+  "height": 258,
+  "belowBaseline": 0
+ },
+ "lower_a": {
+  "char": "a",
+  "file": "lower_a.png",
+  "width": 209,
+  "height": 163,
+  "belowBaseline": 2
+ },
+ "lower_b": {
+  "char": "b",
+  "file": "lower_b.png",
+  "width": 193,
+  "height": 244,
+  "belowBaseline": 0
+ },
+ "lower_c": {
+  "char": "c",
+  "file": "lower_c.png",
+  "width": 173,
+  "height": 153,
+  "belowBaseline": -3
+ },
+ "lower_d": {
+  "char": "d",
+  "file": "lower_d.png",
+  "width": 199,
+  "height": 234,
+  "belowBaseline": -3
+ },
+ "lower_e": {
+  "char": "e",
+  "file": "lower_e.png",
+  "width": 197,
+  "height": 152,
+  "belowBaseline": -2
+ },
+ "lower_f": {
+  "char": "f",
+  "file": "lower_f.png",
+  "width": 146,
+  "height": 211,
+  "belowBaseline": 0
+ },
+ "lower_g": {
+  "char": "g",
+  "file": "lower_g.png",
+  "width": 188,
+  "height": 212,
+  "belowBaseline": 55
+ },
+ "lower_h": {
+  "char": "h",
+  "file": "lower_h.png",
+  "width": 205,
+  "height": 234,
+  "belowBaseline": 0
+ },
+ "lower_i": {
+  "char": "i",
+  "file": "lower_i.png",
+  "width": 67,
+  "height": 203,
+  "belowBaseline": -1
+ },
+ "lower_j": {
+  "char": "j",
+  "file": "lower_j.png",
+  "width": 136,
+  "height": 246,
+  "belowBaseline": 41
+ },
+ "lower_k": {
+  "char": "k",
+  "file": "lower_k.png",
+  "width": 158,
+  "height": 236,
+  "belowBaseline": 2
+ },
+ "lower_l": {
+  "char": "l",
+  "file": "lower_l.png",
+  "width": 109,
+  "height": 229,
+  "belowBaseline": 0
+ },
+ "lower_m": {
+  "char": "m",
+  "file": "lower_m.png",
+  "width": 292,
+  "height": 165,
+  "belowBaseline": -3
+ },
+ "lower_n": {
+  "char": "n",
+  "file": "lower_n.png",
+  "width": 185,
+  "height": 161,
+  "belowBaseline": -1
+ },
+ "lower_o": {
+  "char": "o",
+  "file": "lower_o.png",
+  "width": 219,
+  "height": 160,
+  "belowBaseline": 2
+ },
+ "lower_p": {
+  "char": "p",
+  "file": "lower_p.png",
+  "width": 202,
+  "height": 217,
+  "belowBaseline": 59
+ },
+ "lower_q": {
+  "char": "q",
+  "file": "lower_q.png",
+  "width": 209,
+  "height": 223,
+  "belowBaseline": 65
+ },
+ "lower_r": {
+  "char": "r",
+  "file": "lower_r.png",
+  "width": 134,
+  "height": 162,
+  "belowBaseline": -1
+ },
+ "lower_s": {
+  "char": "s",
+  "file": "lower_s.png",
+  "width": 187,
+  "height": 162,
+  "belowBaseline": 0
+ },
+ "lower_t": {
+  "char": "t",
+  "file": "lower_t.png",
+  "width": 131,
+  "height": 195,
+  "belowBaseline": -2
+ },
+ "lower_u": {
+  "char": "u",
+  "file": "lower_u.png",
+  "width": 183,
+  "height": 153,
+  "belowBaseline": -2
+ },
+ "lower_v": {
+  "char": "v",
+  "file": "lower_v.png",
+  "width": 189,
+  "height": 182,
+  "belowBaseline": -3
+ },
+ "lower_w": {
+  "char": "w",
+  "file": "lower_w.png",
+  "width": 348,
+  "height": 174,
+  "belowBaseline": -6
+ },
+ "lower_x": {
+  "char": "x",
+  "file": "lower_x.png",
+  "width": 205,
+  "height": 189,
+  "belowBaseline": 0
+ },
+ "lower_y": {
+  "char": "y",
+  "file": "lower_y.png",
+  "width": 208,
+  "height": 250,
+  "belowBaseline": 59
+ },
+ "lower_z": {
+  "char": "z",
+  "file": "lower_z.png",
+  "width": 167,
+  "height": 190,
+  "belowBaseline": 0
+ }
+}
