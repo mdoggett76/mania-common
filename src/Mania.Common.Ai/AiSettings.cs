@@ -30,7 +30,8 @@ public sealed class AiSettings(SharedFolder folder, string program)
     /// engine is next chosen in it. False when it couldn't be saved.
     /// </summary>
     /// <param name="engine">The engine the user chose in the program; null when they never chose one.</param>
-    public bool Import(string? engine, IReadOnlyDictionary<string, AiServiceSetup> services)
+    /// <param name="imageQuality">OpenAI's picture quality, where the user changed it in the program.</param>
+    public bool Import(string? engine, IReadOnlyDictionary<string, AiServiceSetup> services, string? imageQuality = null)
     {
         if (Ready)
             return true;
@@ -60,6 +61,8 @@ public sealed class AiSettings(SharedFolder folder, string program)
                 Fill("imageModel", setup.ImageModel);
                 Tidy(root, id);
             }
+            if (Blank(imageQuality) is { } quality && Blank(SharedJson.Text(root, "imageQuality")) is null)
+                root["imageQuality"] = quality;
             imported[program] = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         });
     }
@@ -100,6 +103,17 @@ public sealed class AiSettings(SharedFolder folder, string program)
     public string? ImageModel(string service) => Get(service, "imageModel");
 
     public bool SetImageModel(string service, string? model) => Set(service, "imageModel", model);
+
+    /// <summary>OpenAI's picture quality, where the user changed it from the usual one.</summary>
+    public string? ImageQuality => Blank(SharedJson.Text(Read(), "imageQuality"));
+
+    public bool SetImageQuality(string? quality) => Read() is not null && ImageQuality == Blank(quality) || Change(root =>
+    {
+        if (Blank(quality) is { } text)
+            root["imageQuality"] = text;
+        else
+            root.Remove("imageQuality");
+    });
 
     /// <summary>The folder the shared Ollama is in; null until a program records one.</summary>
     public string? OllamaFolder => SharedJson.Text(Read()?["ollama"], "folder");
