@@ -124,12 +124,35 @@ public sealed class ProgramUpdatesTests : IDisposable
     }
 
     [Fact]
+    public async Task Check_now_downloads_nothing_until_the_user_says_so()
+    {
+        var updates = Updates();
+        var said = new List<string>();
+        updates.Ready += said.Add;
+        Assert.Equal(UpdateAnswer.UpToDate, await updates.CheckNowAsync());
+        Assert.Equal(UpdateAnswer.UpToDate, await updates.GetAsync());
+
+        _source.Newer = "1.1.0";
+        Assert.Equal(UpdateAnswer.Available, await updates.CheckNowAsync());
+        Assert.Equal(("1.1.0", null, 0), (updates.AvailableVersion, updates.ReadyVersion, _source.Downloads));
+        Assert.Empty(said);
+
+        Assert.Equal(UpdateAnswer.Ready, await updates.GetAsync());
+        Assert.Equal(("1.1.0", 1), (updates.ReadyVersion, _source.Downloads));
+        Assert.Equal(["1.1.0"], said);
+        Assert.Equal(UpdateAnswer.Ready, await updates.CheckNowAsync());
+        Assert.Equal(UpdateAnswer.Ready, await updates.GetAsync());
+        Assert.Equal(1, _source.Downloads);
+    }
+
+    [Fact]
     public async Task A_look_that_fails_is_tried_again()
     {
         Settings().Save(new(false, UpdateSchedule.Monthly));
         var updates = Updates();
         _source.Offline = true;
         Assert.Equal(UpdateAnswer.Failed, await updates.LookAsync());
+        Assert.Equal(UpdateAnswer.Failed, await updates.CheckNowAsync());
         Assert.Null(Settings().LastChecked);
         Assert.True(Settings().IsDue(_now));
 
