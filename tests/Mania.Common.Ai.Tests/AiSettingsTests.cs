@@ -59,6 +59,20 @@ public sealed class AiSettingsTests : IDisposable
     }
 
     [Fact]
+    public void The_picture_quality_is_shared_where_it_was_changed()
+    {
+        var theme = For("theme-mania");
+        theme.Import(null, None, "low");
+        For("retro-mania").Import(null, None, "max");
+        Assert.Equal("low", For("retro-mania").ImageQuality);
+        Assert.True(theme.SetImageQuality("medium"));
+        Assert.Equal("medium", Saved()["imageQuality"]!.GetValue<string>());
+        Assert.True(theme.SetImageQuality(null));
+        Assert.False(Saved().ContainsKey("imageQuality"));
+        Assert.Null(theme.ImageQuality);
+    }
+
+    [Fact]
     public void A_program_that_never_chose_an_engine_takes_the_suites()
     {
         For("theme-mania").Import(null, None);
