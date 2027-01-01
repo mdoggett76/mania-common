@@ -30,13 +30,21 @@ public static class UpdateWords
     public static string LastChecked(DateTime? utc) =>
         utc is { } when ? string.Format(CultureInfo.CurrentCulture, "Last checked {0:d MMMM yyyy, HH:mm}.", when.ToLocalTime()) : "Not checked yet.";
 
-    public static string Answer(string program, UpdateAnswer answer, string? readyVersion) => answer switch
+    public static string Answer(string program, UpdateAnswer answer, string? version) => answer switch
     {
         UpdateAnswer.UpToDate => $"You have the latest version of {program}.",
-        UpdateAnswer.Ready => $"Version {readyVersion} is downloaded. It goes in when {program} restarts.",
+        UpdateAnswer.Available => $"Version {version} is available. {program} restarts to install it.",
+        UpdateAnswer.Ready => $"Version {version} is downloaded. {program} restarts to install it.",
         UpdateAnswer.NotInstalled => $"This copy of {program} was not installed by its Setup, so it has no updates.",
         _ => "Couldn't get an answer from the update server. Try again later.",
     };
+
+    /// <summary>The button beside the answer, when there is something to install.</summary>
+    public static string Install(UpdateAnswer answer) => answer == UpdateAnswer.Ready ? "Install and restart" : "Download and install";
+
+    public static string Downloading(string? version, int percent) => $"Downloading version {version}… {percent}%";
+
+    public const string NotDownloaded = "The update could not be downloaded. Try again later.";
 
     public const string NotSaved = "The update settings could not be saved. Another program may be using them: try again.";
 }

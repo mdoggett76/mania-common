@@ -1,19 +1,20 @@
 namespace Mania.Common.Updates;
 
 /// <summary>How a look for an update that the user asked for ended.</summary>
-public enum UpdateAnswer { NotInstalled, UpToDate, Ready, Failed }
+public enum UpdateAnswer { NotInstalled, UpToDate, Available, Ready, Failed }
 
 /// <summary>
 /// A Mania program's own updates: whether to look as it starts, and the looks made by the schedule while it runs.
 ///
 /// As it starts, the program does the look, the download and the restart itself, with its splash screen showing each step.
-/// An update found while it runs is only downloaded, and <see cref="Ready"/> is raised: the program offers a restart. Left
-/// alone, Velopack puts it in place the next time the program starts.
+/// An update the schedule finds is only downloaded, and <see cref="Ready"/> is raised: the program offers a restart. Left
+/// alone, Velopack puts it in place the next time the program starts. "Check now" downloads nothing until the user says so.
 /// </summary>
 public sealed class ProgramUpdates : IDisposable
 {
     /// <summary>How often a running program asks itself whether a look is due. Short, because a PC that sleeps stops the clock.</summary>
-    private static readonly TimeSpan LookAtClock = TimeSpan.FromMinutes(30), SoonAfterStart = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan LookAtClock = TimeSpan.FromMinutes(30), SoonAfterStart = TimeSpan.FromMinutes(1),
+        Patience = TimeSpan.FromSeconds(30);
 
     private readonly IUpdateSource _source;
     private readonly Func<DateTime> _now;
@@ -33,6 +34,9 @@ public sealed class ProgramUpdates : IDisposable
 
     /// <summary>The version that is downloaded and waits for a restart; null when there is none.</summary>
     public string? ReadyVersion { get; private set; }
+
+    /// <summary>The newer version <see cref="CheckNowAsync"/> found; null when there is none.</summary>
+    public string? AvailableVersion { get; private set; }
 
     /// <summary>An update has been downloaded while the program runs. Raised on a background thread, once for each version.</summary>
     public event Action<string>? Ready;
@@ -60,26 +64,46 @@ public sealed class ProgramUpdates : IDisposable
     /// <summary>For a program that has things to put away first: call this, then close the program.</summary>
     public void ApplyAfterExit() => _source.ApplyAfterExit();
 
-    /// <summary>Looks and downloads, for "Check now" and the schedule. Never throws.</summary>
-    public async Task<UpdateAnswer> LookAsync()
+    /// <summary>"Check now": says whether there is an update, and downloads nothing. Never throws.</summary>
+    public Task<UpdateAnswer> CheckNowAsync() => OneAtATime(async () =>
+    {
+        AvailableVersion = await FindAsync(Patience).ConfigureAwait(false);
+        return AvailableVersion is null ? UpdateAnswer.UpToDate : AvailableVersion == ReadyVersion ? UpdateAnswer.Ready : UpdateAnswer.Available;
+    });
+
+    /// <summary>
+    /// "Download and install", after <see cref="CheckNowAsync"/>: downloads that version. Ready when it can go in, which the
+    /// program does by restarting. Never throws.
+    /// </summary>
+    public Task<UpdateAnswer> GetAsync(Action<int>? percent = null) => OneAtATime(async () =>
+    {
+        if (AvailableVersion is not { } version) return UpdateAnswer.UpToDate;
+        await GetReady(version, percent).ConfigureAwait(false);
+        return UpdateAnswer.Ready;
+    });
+
+    /// <summary>The schedule's look: an update there is gets downloaded as well. Never throws.</summary>
+    public Task<UpdateAnswer> LookAsync() => OneAtATime(async () =>
+    {
+        if (await FindAsync(Patience).ConfigureAwait(false) is not { } version) return UpdateAnswer.UpToDate;
+        await GetReady(version, null).ConfigureAwait(false);
+        return UpdateAnswer.Ready;
+    });
+
+    private async Task GetReady(string version, Action<int>? percent)
+    {
+        if (version == ReadyVersion) return;
+        await DownloadAsync(percent).ConfigureAwait(false);
+        ReadyVersion = version;
+        Ready?.Invoke(version);
+    }
+
+    private async Task<UpdateAnswer> OneAtATime(Func<Task<UpdateAnswer>> work)
     {
         if (!IsInstalled) return UpdateAnswer.NotInstalled;
         await _one.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            if (await FindAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false) is not { } version) return UpdateAnswer.UpToDate;
-            if (version != ReadyVersion)
-            {
-                await DownloadAsync().ConfigureAwait(false);
-                ReadyVersion = version;
-                Ready?.Invoke(version);
-            }
-            return UpdateAnswer.Ready;
-        }
-        catch (Exception)
-        {
-            return UpdateAnswer.Failed;
-        }
+        try { return await work().ConfigureAwait(false); }
+        catch (Exception) { return UpdateAnswer.Failed; }
         finally { _one.Release(); }
     }
 
