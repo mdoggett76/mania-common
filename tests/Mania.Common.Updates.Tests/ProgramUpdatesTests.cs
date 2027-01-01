@@ -159,4 +159,11 @@ public sealed class ProgramUpdatesTests : IDisposable
         Assert.Null(await Updates().FindAsync(TimeSpan.FromSeconds(1)));
         Assert.Equal(0, _source.Looks);
     }
+
+    [Fact]
+    public void The_settings_can_be_used_where_Velopack_has_not_been_started()
+    {
+        using var updates = new ProgramUpdates(new GitHubUpdates("https://github.com/mdoggett76/retro-mania"), Settings());
+        Assert.Equal(UpdateChoices.Usual, updates.Settings.Choices);
+    }
 }

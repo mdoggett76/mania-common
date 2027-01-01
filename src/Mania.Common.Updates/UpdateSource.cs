@@ -28,31 +28,37 @@ public interface IUpdateSource
 /// <param name="feed">A folder or address holding a Velopack release feed, to try an update without publishing it.</param>
 public sealed class GitHubUpdates(string repository, string? token = null, string? feed = null) : IUpdateSource
 {
-    private readonly UpdateManager _manager = string.IsNullOrEmpty(feed)
+    /// <summary>
+    /// Made at first use: Velopack refuses before the program has run VelopackApp, and some of the ways a program is
+    /// started (a service, a helper) never do.
+    /// </summary>
+    private readonly Lazy<UpdateManager> _made = new(() => string.IsNullOrEmpty(feed)
         ? new UpdateManager(new GithubSource(repository, token, prerelease: false))
-        : new UpdateManager(feed);
+        : new UpdateManager(feed));
+
+    private UpdateManager Manager => _made.Value;
 
     private UpdateInfo? _found;
 
-    public bool IsInstalled => _manager.IsInstalled;
+    public bool IsInstalled => Manager.IsInstalled;
 
-    public string? CurrentVersion => _manager.CurrentVersion?.ToString();
+    public string? CurrentVersion => Manager.CurrentVersion?.ToString();
 
     public async Task<string?> FindAsync()
     {
-        _found = await _manager.CheckForUpdatesAsync().ConfigureAwait(false);
+        _found = await Manager.CheckForUpdatesAsync().ConfigureAwait(false);
         return _found?.TargetFullRelease.Version.ToString();
     }
 
-    public Task DownloadAsync(Action<int>? percent) => _found is { } found ? _manager.DownloadUpdatesAsync(found, percent) : Task.CompletedTask;
+    public Task DownloadAsync(Action<int>? percent) => _found is { } found ? Manager.DownloadUpdatesAsync(found, percent) : Task.CompletedTask;
 
     public void ApplyAndRestart()
     {
-        if (_found is { } found) _manager.ApplyUpdatesAndRestart(found.TargetFullRelease);
+        if (_found is { } found) Manager.ApplyUpdatesAndRestart(found.TargetFullRelease);
     }
 
     public void ApplyAfterExit()
     {
-        if (_found is { } found) _manager.WaitExitThenApplyUpdates(found.TargetFullRelease, silent: false, restart: true);
+        if (_found is { } found) Manager.WaitExitThenApplyUpdates(found.TargetFullRelease, silent: false, restart: true);
     }
 }
