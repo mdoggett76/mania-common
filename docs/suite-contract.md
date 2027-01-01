@@ -12,6 +12,7 @@ and never in a way that breaks a program already installed: programs update at d
 | `themes.json` | The theme catalogue | Theme Mania only | In use |
 | `suite.json` | The suite theme and the installed programs | Every program | In use |
 | `ai.json` | AI engine, models, keys, where Ollama is | Every program with AI | In use |
+| `updates.json` | When each program looks for its updates | Every program | In use |
 | `ollama\` | One Ollama and its models, unless `ai.json` names another folder | Every program with AI | In use |
 
 A program running as a Windows service has a different user, so it sees a different folder. Services must not use it.
@@ -163,3 +164,23 @@ When `ai.json` can't be read, is newer, or can't be written, the program goes on
   from the folder, with `OLLAMA_MODELS` set to its `models` folder.
 - A program stops only the Ollama it started, when it closes. Another program may have been using it, so check that it
   answers before each piece of work, and start it again if it doesn't.
+
+## updates.json
+
+```json
+{
+  "format": 1,
+  "programs": {
+    "retro-mania": { "onStartup": true, "schedule": "weekly", "lastChecked": "2027-01-01T12:00:00Z" }
+  }
+}
+```
+
+- Each program has an entry of its own, under its id in `suite.json`, and changes no other.
+- `onStartup`: look each time the program starts. Missing means yes.
+- `schedule`: `never`, `daily`, `weekly` or `monthly`, counted from `lastChecked`. Missing, or a word the program doesn't
+  know, means `never`. It goes together with `onStartup`. A look that fell due while the program was closed is made as it
+  starts, even when `onStartup` is off.
+- `lastChecked`: the last look that got an answer, in UTC. One that failed is not recorded, so it is tried again.
+- It is a file of its own, and not in each program's settings, because a program looks for an update before it opens
+  anything that might be damaged.
