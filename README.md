@@ -8,6 +8,8 @@ Code and file formats shared by the Mania programs: [Retro Mania](https://github
   It has no interface code and no packages, so any program can use it.
 - `src/Mania.Common.Ai` is for the programs that use AI: the clients for each service, the shared AI settings, Ollama, the
   model lists, usage counts and key protection.
+- [`Mania Font`](Mania%20Font/Mania%20Style%20Guide.md) is the lettering for the Mania logos and icons, an original design made for the
+  series, with the style guide and the scripts that make both. The programs do not need it to build.
 
 The C# programs take this repository as a git submodule in their `common` folder. After cloning one of them:
 
