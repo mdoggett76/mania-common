@@ -89,3 +89,103 @@ public class SkillTests
         Assert.True((whole with { Decimals = true }).Accepts("1.5"));
     }
 }
+
+public sealed class SkillAdditionTests : IDisposable
+{
+    private readonly TempShared _shared = new();
+
+    public void Dispose() => _shared.Dispose();
+
+    private SkillAdditions Store => new(_shared.Folder);
+
+    private AiSkill Support => SkillLibrary.Get("retro-mania", SkillLibrary.RetroSupport, _shared.Folder);
+
+    private static SkillAddition Topic(string text, string? onlyFor = null) => new(SkillLibrary.RetroSupport, SkillPartKind.Topic, "Mine", text) { OnlyFor = onlyFor };
+
+    [Fact]
+    public void Nothing_added_leaves_the_skill_as_it_ships()
+    {
+        Assert.Equal(SkillLibrary.Get("retro-mania", SkillLibrary.RetroSupport).Prompt(), Support.Prompt());
+        Assert.Equal(0, Support.Used());
+    }
+
+    [Fact]
+    public void An_addition_is_sent_when_it_applies_and_can_be_changed_switched_off_and_deleted()
+    {
+        var topic = Topic("My stick is {{settings}}.", "emulator-mame");
+        Assert.True(Store.Save(topic));
+        Assert.DoesNotContain("My stick", Support.Prompt());
+        Assert.EndsWith("- Mine: My stick is {{settings}}.", Support.Prompt(now: ["emulator-mame"]));
+        Assert.StartsWith(SkillLibrary.Get("retro-mania", SkillLibrary.RetroSupport).Prompt(), Support.Prompt(now: ["emulator-mame"]));
+        Assert.True(Store.Save(topic with { Text = "Changed", Off = true }));
+        Assert.Equal(SkillAdditionState.Off, Support.State(Assert.Single(Support.Additions)));
+        Assert.DoesNotContain("Changed", Support.Prompt(now: ["emulator-mame"]));
+        Assert.True(Store.Delete(topic.Id));
+        Assert.Empty(Store.All());
+    }
+
+    [Fact]
+    public void A_correction_follows_its_part_until_an_update_changes_or_removes_the_part()
+    {
+        var part = Support.Part("fewest-changes");
+        var fix = new SkillAddition(SkillLibrary.RetroSupport, part.Kind, "", "Two changes are fine.") { Corrects = part.Id, Seen = [part.Version] };
+        Store.Save(fix);
+        var prompt = Support.Prompt();
+        Assert.Contains(part.Text + "\nCORRECTION FROM THE USER", prompt);
+        Assert.DoesNotContain("ADDED BY THE USER", prompt);
+
+        var updated = Support with { Parts = [.. Support.Parts.Select(p => p.Id == part.Id ? new SkillPart(p.Id, p.Kind, p.Title, "New.", p.Task, p.When, p.Settings) : p)] };
+        Assert.Equal(SkillAdditionState.PartChanged, updated.State(fix));
+        Assert.DoesNotContain("Two changes", updated.Prompt());
+        // Seen beside the new one too: it works in this program and in one not yet updated.
+        var kept = fix with { Seen = [.. fix.Seen, updated.Part(part.Id).Version] };
+        Assert.Equal(SkillAdditionState.On, updated.State(kept));
+        Assert.Equal(SkillAdditionState.On, Support.State(kept));
+
+        var without = Support with { Parts = [.. Support.Parts.Where(p => p.Id != part.Id)] };
+        Assert.Equal(SkillAdditionState.PartGone, without.State(fix));
+        Assert.DoesNotContain("Two changes", without.Prompt());
+    }
+
+    [Fact]
+    public void An_addition_reaches_only_the_programs_it_concerns()
+    {
+        SkillAddition Made(string text) => new(SkillLibrary.ThemeDesigner, SkillPartKind.Instruction, "", text);
+        Store.Save(Made("both"));
+        Store.Save(Made("one") with { Program = "theme-mania" });
+        Store.Save(Made("part") with { Corrects = "colours-retro" });
+        Store.Save(Made("choice") with { OnlyFor = "big-screen" });
+        string[] In(string program) => [.. SkillLibrary.Get(program, SkillLibrary.ThemeDesigner, _shared.Folder).Additions.Select(a => a.Text)];
+        Assert.Equal(["both", "part", "choice"], In("retro-mania"));
+        Assert.Equal(["both", "one"], In("theme-mania"));
+    }
+
+    [Fact]
+    public void The_room_counts_the_most_that_can_go_together()
+    {
+        Store.Save(Topic(new string('a', 96)));
+        Store.Save(Topic(new string('b', 196), "emulator-mame"));
+        Store.Save(Topic(new string('c', 296), "emulator-dolphin"));
+        Store.Save(Topic(new string('d', 46), "machine-ps2"));
+        Assert.Equal(100 + 300 + 50, Support.Used());
+        Store.Save(Topic(new string('e', AiSkill.Room)));
+        Assert.DoesNotContain("eeee", Support.Prompt());
+        Assert.Contains("aaaa", Support.Prompt());
+    }
+
+    [Fact]
+    public void A_damaged_or_newer_file_is_left_alone()
+    {
+        _shared.Write(_shared.Folder.SkillsFile, """{ "format": 2, "additions": [] }""");
+        Assert.Empty(Store.All());
+        Assert.False(Store.Save(Topic("x")));
+        _shared.Write(_shared.Folder.SkillsFile, "{ damaged");
+        Assert.Empty(Support.Additions);
+        Assert.False(Store.Save(Topic("x")));
+        _shared.Write(_shared.Folder.SkillsFile, """{ "format": 1, "new": 1, "additions": [ 3, { "id": "a", "skill": "gone", "kind": "topic", "text": "t", "later": true } ] }""");
+        Assert.Empty(Support.Additions);
+        Assert.True(Store.Save(Assert.Single(Store.All()) with { Text = "u" }));
+        Assert.Contains("later", File.ReadAllText(_shared.Folder.SkillsFile));
+        Assert.Contains("new", File.ReadAllText(_shared.Folder.SkillsFile));
+    }
+}

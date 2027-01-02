@@ -4,6 +4,10 @@
   "name": "Theme Designer",
   "about": "Turns a description in plain words into the look of a theme.",
   "programs": ["retro-mania", "theme-mania"],
+  "choices": [
+    { "id": "main-window", "name": "The main window", "programs": ["retro-mania"] },
+    { "id": "big-screen", "name": "Big Screen", "programs": ["retro-mania"] }
+  ],
   "parts": [
     {
       "id": "role-retro",

@@ -19,6 +19,9 @@ public sealed class SharedFolder(string path)
     /// <summary>The AI engine, models and keys every program uses, written by every program.</summary>
     public string AiFile => System.IO.Path.Combine(Path, "ai.json");
 
+    /// <summary>What the user added to the AI skills, written by every program with AI.</summary>
+    public string SkillsFile => System.IO.Path.Combine(Path, "skills.json");
+
     /// <summary>When each program looks for its updates, written by every program.</summary>
     public string UpdatesFile => System.IO.Path.Combine(Path, "updates.json");
 

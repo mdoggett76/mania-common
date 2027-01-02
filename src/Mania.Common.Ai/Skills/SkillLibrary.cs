@@ -27,6 +27,28 @@ public static class SkillLibrary
     public static AiSkill Get(string program, string skill) =>
         For(program).FirstOrDefault(s => s.Id == skill) ?? throw new KeyNotFoundException($"{program} has no skill {skill}.");
 
+    /// <summary>The skills assigned to a program, with what the user added to them as it is at this moment.</summary>
+    public static IReadOnlyList<AiSkill> For(string program, SharedFolder folder)
+    {
+        var all = new SkillAdditions(folder).All();
+        return [.. For(program).Select(s => s with { Additions = [.. all.Where(a => a.Skill == s.Id && Concerns(a, program))] })];
+    }
+
+    /// <summary>One skill with what the user added to it. Throws when the program may not use it, or there is none.</summary>
+    public static AiSkill Get(string program, string skill, SharedFolder folder) =>
+        For(program, folder).FirstOrDefault(s => s.Id == skill) ?? throw new KeyNotFoundException($"{program} has no skill {skill}.");
+
+    /// <summary>Whether an addition is for this program: not for another one, nor about what only another one has.</summary>
+    private static bool Concerns(SkillAddition addition, string program)
+    {
+        if (addition.Program is { } one && one != program)
+            return false;
+        var file = Files.Value.First(f => SharedJson.Text(f, "id") == addition.Skill);
+        bool Elsewhere(string list, string? id) => id is not null && (file[list] as JsonArray)?.FirstOrDefault(p => SharedJson.Text(p, "id") == id) is { } found
+            && found["programs"] is { } only && !Strings(only).Contains(program);
+        return !Elsewhere("parts", addition.Corrects) && !Elsewhere("choices", addition.OnlyFor);
+    }
+
     private static JsonObject Open(string resource)
     {
         using var stream = typeof(SkillLibrary).Assembly.GetManifestResourceStream(resource)!;
@@ -48,7 +70,9 @@ public static class SkillLibrary
                 string.Join("\n", Strings(part["text"])), SharedJson.Text(part, "task"), Strings(part["when"]),
                 [.. (part["settings"] as JsonArray ?? []).Select(s => Setting(s!))]));
         }
-        return new AiSkill(id, Needed(file, "name"), Needed(file, "about"), parts);
+        return new AiSkill(program, id, Needed(file, "name"), Needed(file, "about"), Strings(file["programs"]), parts,
+            [.. (file["choices"] as JsonArray ?? []).Where(c => c!["programs"] is not { } only || Strings(only).Contains(program))
+                .Select(c => new SkillChoice(Needed(c!, "id"), Needed(c!, "name")))]);
     }
 
     private static SkillSetting Setting(JsonNode s)
