@@ -19,7 +19,7 @@ public interface IUpdateSource
     /// <summary>Closes the program at once, puts the downloaded version in place and opens it.</summary>
     void ApplyAndRestart();
 
-    /// <summary>As <see cref="ApplyAndRestart"/>, but waits for the program to close by itself, which it must do within a minute.</summary>
+    /// <summary>As <see cref="ApplyAndRestart"/>, for a program that is closing by itself: call this last.</summary>
     void ApplyAfterExit();
 }
 
