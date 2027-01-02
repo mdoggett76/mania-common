@@ -19,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The AI skills that ship. See docs/ai-skills.md. -->
+    <EmbeddedResource Include="Skills\*.json" LogicalName="Mania.Common.Ai.Skills.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Mania.Common.Ai.Tests" />
   </ItemGroup>
 
