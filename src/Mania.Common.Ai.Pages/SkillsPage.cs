@@ -189,7 +189,9 @@ public sealed class SkillsPage : UserControl
     /// <summary>A shipped part as the AI is told it, for reading and copying.</summary>
     private static SelectableTextBlock Words(SkillPart part) => new()
     {
-        Text = part.ForReading, TextWrapping = TextWrapping.Wrap, Opacity = 0.85,
+        Text = part.ForReading,
+        TextWrapping = TextWrapping.Wrap,
+        Opacity = 0.85,
     };
 
     /// <summary>One of the user's own.</summary>
@@ -268,7 +270,13 @@ public sealed class SkillsPage : UserControl
         var kind = a.Kind.ToString().ToLowerInvariant();
         var (title, text) = (new TextBox { Text = a.Title, MaxLength = SkillAddition.LongestTitle }, new TextBox
         {
-            Text = a.Text, MaxLength = SkillAddition.LongestText, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 110, MaxHeight = 320, VerticalContentAlignment = VerticalAlignment.Top,
+            Text = a.Text,
+            MaxLength = SkillAddition.LongestText,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            MinHeight = 110,
+            MaxHeight = 320,
+            VerticalContentAlignment = VerticalAlignment.Top,
         });
         AutomationProperties.SetName(title, "Name");
         AutomationProperties.SetName(text, "What the AI is told");
@@ -315,7 +323,10 @@ public sealed class SkillsPage : UserControl
             var choice = only is { SelectedIndex: > 0 } ? choices[only.SelectedIndex - 1] : null;
             return a with
             {
-                Title = (title.Text ?? "").Trim(), Text = (text.Text ?? "").ReplaceLineEndings("\n").Trim(), OnlyFor = choice?.Id, OnlyForName = choice?.Name,
+                Title = (title.Text ?? "").Trim(),
+                Text = (text.Text ?? "").ReplaceLineEndings("\n").Trim(),
+                OnlyFor = choice?.Id,
+                OnlyForName = choice?.Name,
                 Program = here?.IsChecked == true ? _host.Program : null,
                 // Saving it while the part is on the screen is having seen the part.
                 Seen = part is null || a.Seen.Contains(part.Version) ? a.Seen : [.. a.Seen, part.Version],
