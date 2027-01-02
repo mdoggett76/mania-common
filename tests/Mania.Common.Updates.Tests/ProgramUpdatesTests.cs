@@ -10,7 +10,7 @@ public sealed class ProgramUpdatesTests : IDisposable
         public string? CurrentVersion => "1.0.0";
         public string? Newer { get; set; }
         public bool Offline { get; set; }
-        public int Looks, Downloads;
+        public int Looks, Downloads, Applied;
 
         public Task<string?> FindAsync()
         {
@@ -25,7 +25,7 @@ public sealed class ProgramUpdatesTests : IDisposable
         }
 
         public void ApplyAndRestart() { }
-        public void ApplyAfterExit() { }
+        public void ApplyAfterExit() => Applied++;
     }
 
     private readonly TempShared _shared = new();
@@ -139,10 +139,38 @@ public sealed class ProgramUpdatesTests : IDisposable
 
         Assert.Equal(UpdateAnswer.Ready, await updates.GetAsync());
         Assert.Equal(("1.1.0", 1), (updates.ReadyVersion, _source.Downloads));
-        Assert.Equal(["1.1.0"], said);
+        Assert.Empty(said);                                   // it is being installed, so it is not offered as well
         Assert.Equal(UpdateAnswer.Ready, await updates.CheckNowAsync());
         Assert.Equal(UpdateAnswer.Ready, await updates.GetAsync());
         Assert.Equal(1, _source.Downloads);
+    }
+
+    [Fact]
+    public async Task An_update_the_user_chose_goes_in_once_the_program_is_free_to_close()
+    {
+        var updates = Updates();
+        int asked = 0, told = 0, closed = 0;
+        Task Install(int freeAfter, bool closes = true) => updates.InstallAsync(() => ++asked > freeAfter, () => told++, () => { closed++; return closes; });
+
+        await Install(0);
+        Assert.Equal((0, 0), (closed, _source.Applied));      // nothing is downloaded yet
+
+        _source.Newer = "1.1.0";
+        await updates.CheckNowAsync();
+        await updates.GetAsync();
+        await Install(0, closes: false);
+        Assert.Equal((1, 0), (closed, _source.Applied));      // it stayed open: nothing may pull it down
+
+        asked = 0;
+        await Install(1);                                     // a window that is still closing
+        Assert.Equal((2, 1, 0), (closed, _source.Applied, told));
+
+        asked = 0;
+        var waiting = Install(5);
+        await Install(0);                                     // pressed again while it waits
+        Assert.Equal(2, closed);
+        await waiting;
+        Assert.Equal((3, 2, 1), (closed, _source.Applied, told));
     }
 
     [Fact]
