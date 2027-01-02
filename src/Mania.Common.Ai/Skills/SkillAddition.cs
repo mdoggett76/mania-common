@@ -62,4 +62,12 @@ public enum SkillAdditionState
 }
 
 /// <summary>Something an addition can be limited to.</summary>
-public sealed record SkillChoice(string Id, string Name);
+/// <param name="Picture">
+/// It is describing a picture to be painted. Such a description is not a question, so only what is limited to it goes with it,
+/// in plain sentences: a picture service would take anything else for something to paint.
+/// </param>
+public sealed record SkillChoice(string Id, string Name, bool Picture = false)
+{
+    /// <summary>How the ids of the kinds of work a skill does begin, such as "work-journey".</summary>
+    public const string Work = "work-";
+}

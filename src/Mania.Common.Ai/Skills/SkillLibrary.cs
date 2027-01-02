@@ -9,7 +9,8 @@ namespace Mania.Common.Ai.Skills;
 /// </summary>
 public static class SkillLibrary
 {
-    public const string ThemeDesigner = "theme-designer", RetroSupport = "retro-support";
+    public const string ThemeDesigner = "theme-designer", RetroSupport = "retro-support", LibraryAssistant = "library-assistant",
+        GameCompanion = "game-companion", GameDetails = "game-details";
 
     private const string Prefix = "Mania.Common.Ai.Skills.";
 
@@ -72,7 +73,7 @@ public static class SkillLibrary
         }
         return new AiSkill(program, id, Needed(file, "name"), Needed(file, "about"), Strings(file["programs"]), parts,
             [.. (file["choices"] as JsonArray ?? []).Where(c => c!["programs"] is not { } only || Strings(only).Contains(program))
-                .Select(c => new SkillChoice(Needed(c!, "id"), Needed(c!, "name")))]);
+                .Select(c => new SkillChoice(Needed(c!, "id"), Needed(c!, "name"), c!["picture"]?.GetValue<bool>() == true))]);
     }
 
     private static SkillSetting Setting(JsonNode s)

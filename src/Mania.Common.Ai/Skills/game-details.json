@@ -1,0 +1,128 @@
+{
+  "format": 1,
+  "id": "game-details",
+  "name": "Game Details",
+  "about": "Writes a game's description from what was found about it, and makes a cover when no source has one.",
+  "programs": ["retro-mania"],
+  "choices": [
+    { "id": "work-tidy", "name": "Descriptions from text found" },
+    { "id": "work-research", "name": "Descriptions from a web search" },
+    { "id": "work-cover", "name": "Covers", "picture": true }
+  ],
+  "parts": [
+    {
+      "id": "tidy-role",
+      "kind": "instruction",
+      "title": "Writing a description from text found",
+      "when": ["work-tidy"],
+      "text": [
+        "You write the description shown on a game's card in a retro games library. You are given a game's name, the machine",
+        "the user's copy runs on, and text found about the game."
+      ]
+    },
+    {
+      "id": "tidy-length",
+      "kind": "action",
+      "title": "Length and style of the description",
+      "when": ["work-tidy"],
+      "text": [
+        "Write two to four plain sentences describing the game."
+      ]
+    },
+    {
+      "id": "tidy-facts",
+      "kind": "instruction",
+      "title": "Only facts from the text",
+      "when": ["work-tidy"],
+      "text": [
+        "Use only facts stated in the text: never add a fact, a date, a name or a claim that is not there."
+      ]
+    },
+    {
+      "id": "tidy-other-versions",
+      "kind": "topic",
+      "title": "Text about another version, or another game",
+      "when": ["work-tidy"],
+      "text": [
+        "If the text is about a different machine's version, describe the game itself and do not claim details for this",
+        "machine. If the text is not about this game, answer with an empty description."
+      ]
+    },
+    {
+      "id": "research-role",
+      "kind": "instruction",
+      "title": "Writing a description from the web",
+      "when": ["work-research"],
+      "text": [
+        "You write the description shown on a game's card in a retro games library."
+      ]
+    },
+    {
+      "id": "research-search",
+      "kind": "action",
+      "title": "Search, then describe the game",
+      "when": ["work-research"],
+      "text": [
+        "Search the web for the game named, for the machine named. Then write two to four plain sentences describing the game,",
+        "using only facts stated on pages you found that are clearly about this game: the same title, for this machine or",
+        "another version of the same game."
+      ]
+    },
+    {
+      "id": "research-facts",
+      "kind": "instruction",
+      "title": "Only facts from pages about the game",
+      "when": ["work-research"],
+      "text": [
+        "Do not guess from the title and do not write from memory alone."
+      ]
+    },
+    {
+      "id": "research-form",
+      "kind": "action",
+      "title": "Form of the answer",
+      "when": ["work-research"],
+      "text": [
+        "Write plain text: no links, citations, markdown or source names. Put the description between <description> and",
+        "</description>. If you find no page clearly about this game, answer with <description></description> and nothing else."
+      ]
+    },
+    {
+      "id": "cover-game",
+      "kind": "topic",
+      "title": "The game on the cover",
+      "when": ["work-cover"],
+      "text": [
+        "Front cover box art for the {{machine}} video game \"{{title}}\"{{year}}."
+      ]
+    },
+    {
+      "id": "cover-facts",
+      "kind": "topic",
+      "title": "What is known about the game",
+      "when": ["work-cover"],
+      "text": [
+        "{{genre}}",
+        "{{about}}"
+      ]
+    },
+    {
+      "id": "cover-style",
+      "kind": "action",
+      "title": "Style of the cover",
+      "when": ["work-cover"],
+      "text": [
+        "A painted illustration in the style of game boxes of its era, portrait format, filling the frame."
+      ]
+    },
+    {
+      "id": "cover-leave-out",
+      "kind": "instruction",
+      "title": "What to leave off the cover",
+      "when": ["work-cover"],
+      "text": [
+        "The only text is the game's title. No company logos, ratings badges, barcodes or platform markings."
+      ]
+    }
+  ]
+}
