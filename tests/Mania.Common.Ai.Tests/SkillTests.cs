@@ -11,7 +11,7 @@ public class SkillTests
     [Fact]
     public void Each_program_gets_only_the_skills_assigned_to_it()
     {
-        Assert.Equal(["retro-support", "theme-designer"], SkillLibrary.For("retro-mania").Select(s => s.Id));
+        Assert.Equal(["game-companion", "game-details", "library-assistant", "retro-support", "theme-designer"], SkillLibrary.For("retro-mania").Select(s => s.Id));
         Assert.Equal(["theme-designer"], SkillLibrary.For("theme-mania").Select(s => s.Id));
         Assert.Empty(SkillLibrary.For("system-mania"));
         Assert.Throws<KeyNotFoundException>(() => SkillLibrary.Get("theme-mania", SkillLibrary.RetroSupport));
@@ -122,6 +122,50 @@ public sealed class SkillAdditionTests : IDisposable
         Assert.DoesNotContain("Changed", Support.Prompt(now: ["emulator-mame"]));
         Assert.True(Store.Delete(topic.Id));
         Assert.Empty(Store.All());
+    }
+
+    [Fact]
+    public void Each_kind_of_work_gets_its_own_parts_and_what_is_limited_to_it()
+    {
+        SkillAddition Mine(string text, string? onlyFor = null, string? corrects = null) => new(SkillLibrary.LibraryAssistant, SkillPartKind.Topic, "", text)
+        {
+            OnlyFor = onlyFor,
+            Corrects = corrects,
+            Seen = corrects is null ? [] : [SkillLibrary.Get("retro-mania", SkillLibrary.LibraryAssistant).Part(corrects).Version],
+        };
+        foreach (var a in new[] { Mine("ALWAYS"), Mine("TOURS", "work-journey"), Mine("KEEP", corrects: "check-keep") })
+            Assert.True(Store.Save(a));
+        var skill = SkillLibrary.Get("retro-mania", SkillLibrary.LibraryAssistant, _shared.Folder);
+        var values = new Dictionary<string, string> { ["request"] = "racing" };
+        var check = skill.Prompt(values, ["work-check"]);
+        Assert.Contains("KEEP", check);
+        Assert.Contains("ALWAYS", check);
+        Assert.DoesNotContain("TOURS", check);
+        var journey = skill.Prompt(values, ["work-journey", "stops"]);
+        Assert.Contains("TOURS", journey);
+        Assert.DoesNotContain("KEEP", journey);
+        Assert.Null(skill.WorkToTry);
+        Assert.Equal("work-check", (skill with { Trying = Mine("", corrects: "check-keep") }).WorkToTry);
+        Assert.Equal("work-journey", (skill with { Trying = Mine("", "work-journey") }).WorkToTry);
+        Assert.Null((skill with { Trying = Mine("", corrects: "sort") }).WorkToTry);
+    }
+
+    [Fact]
+    public void A_picture_is_described_with_only_what_is_meant_for_it_and_in_plain_sentences()
+    {
+        SkillAddition Mine(string text, string? onlyFor = null) => new(SkillLibrary.GameDetails, SkillPartKind.Instruction, "Name", text) { OnlyFor = onlyFor };
+        var style = SkillLibrary.Get("retro-mania", SkillLibrary.GameDetails).Part("cover-style");
+        foreach (var a in new[] { Mine("Use British spelling."), Mine("Use bold colours.", "work-cover"), Mine("A pixel picture.") with { Corrects = style.Id, Seen = [style.Version] } })
+            Assert.True(Store.Save(a));
+        var skill = SkillLibrary.Get("retro-mania", SkillLibrary.GameDetails, _shared.Folder);
+        var values = new Dictionary<string, string> { ["machine"] = "Amiga", ["title"] = "Zool", ["year"] = "", ["genre"] = "", ["about"] = "" };
+        var cover = skill.Prompt(values, ["work-cover"]);
+        Assert.Contains(style.Text + "\nIn place of that, where they differ: A pixel picture.\n", cover);
+        Assert.EndsWith("markings.\nUse bold colours.", cover);
+        Assert.DoesNotContain("British", cover);
+        var tidy = skill.Prompt(values, ["work-tidy"]);
+        Assert.Contains("British", tidy);
+        Assert.DoesNotContain("bold", tidy);
     }
 
     [Fact]

@@ -12,6 +12,9 @@ string system = skill.Prompt(values, now: ["adjusting", "main-window"]);
 |---|---|
 | `theme-designer` | Retro Mania, Theme Mania |
 | `retro-support` | Retro Mania |
+| `library-assistant` | Retro Mania |
+| `game-companion` | Retro Mania |
+| `game-details` | Retro Mania |
 
 ## A skill's file
 
@@ -40,6 +43,10 @@ string system = skill.Prompt(values, now: ["adjusting", "main-window"]);
 
 A skill may also have `choices`: what a user can limit an addition to, each with an `id` and a `name`, and `programs` when
 only some of the skill's programs know it. The program says which are so when it asks (`now`).
+
+A skill that does several kinds of work has a choice for each, with an id that starts with `work-`, such as `work-journey`. Its
+parts name the work in `when`, so users can correct them and can limit an addition to one kind. `"picture": true` marks work that
+describes a picture to be painted: only corrections and what is limited to it go with it, in plain sentences.
 
 A part may also have:
 
@@ -85,7 +92,7 @@ var skill = SkillLibrary.Get("retro-mania", SkillLibrary.ThemeDesigner, SharedFo
   part's text for no reason therefore costs users a question.
 
 `SkillsPage` in `src/Mania.Common.Ai.Pages` is the page for all of this, made of Avalonia controls. The program gives it
-the names of its own styles, and the way to try a skill.
+the names of its own styles, and the way to try a skill. `AiSkill.WorkToTry` says which kind of work shows what an addition does.
 
 ## What stays in the programs
 

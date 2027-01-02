@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -24,7 +25,7 @@ public sealed record SkillsHost(string Program, SharedFolder Folder, SkillsLook 
 
     /// <summary>
     /// Asks the AI with the skill as given, and returns its answer in words. Nothing is changed by it. Problems are
-    /// AiChatException, in words for the user.
+    /// AiChatException, in words for the user. <see cref="AiSkill.WorkToTry"/> says which of its kinds of work to do.
     /// </summary>
     public required Func<AiSkill, string, CancellationToken, Task<string>> Try { get; init; }
 
@@ -248,6 +249,14 @@ public sealed partial class SkillsPage : UserControl
     private string OnlyForName(AiSkill skill, SkillAddition a) =>
         skill.Choices.Concat(_host.Choices(skill)).FirstOrDefault(c => c.Id == a.OnlyFor)?.Name ?? a.OnlyForName ?? a.OnlyFor!;
 
+    /// <summary>What an addition with no limit is used for.</summary>
+    private static string Everything(IReadOnlyList<SkillChoice> choices)
+    {
+        var apart = choices.Where(c => c.Picture).Select(c => c.Name.ToLower(CultureInfo.CurrentCulture)).ToList();
+        return choices.Any(c => c.Id.StartsWith(SkillChoice.Work, StringComparison.Ordinal))
+            ? "Everything it does" + (apart.Count > 0 ? ", except " + string.Join(" and ", apart) : "") : "Every question";
+    }
+
     private void Turn(AiSkill skill, SkillAddition a)
     {
         Keep(skill, a with { Off = !a.Off });
@@ -317,7 +326,7 @@ public sealed partial class SkillsPage : UserControl
         ComboBox? only = null;
         if (choices.Count > 0)
         {
-            only = new ComboBox { ItemsSource = choices.Select(c => c.Name).Prepend("Every question").ToList(), SelectedIndex = choices.FindIndex(c => c.Id == a.OnlyFor) + 1, MinWidth = 260 };
+            only = new ComboBox { ItemsSource = choices.Select(c => c.Name).Prepend(Everything(choices)).ToList(), SelectedIndex = choices.FindIndex(c => c.Id == a.OnlyFor) + 1, MinWidth = 260 };
             AutomationProperties.SetName(only, "Used for");
             inside.Add(Hint("Used for"));
             inside.Add(only);
@@ -382,14 +391,21 @@ public sealed partial class SkillsPage : UserControl
         inside.Add(Row([.. buttons]));
         _body.Children.Clear();
         _body.Children.Add(Card([.. inside]));
-        _body.Children.Add(TryCard(skill, Typed));
+        _body.Children.Add(TryCard(skill, Typed, Typed, only));
         (isNew && part is null ? title : text).Focus();
     }
 
     /// <summary>Asks the AI the same thing without the addition and with it, and shows both answers.</summary>
-    private Border TryCard(AiSkill skill, Func<SkillAddition?> typed)
+    /// <param name="typed">The addition as it is now, or null after saying what is missing.</param>
+    /// <param name="trial">The addition as it is now, complete or not, when what it is tried on depends on it.</param>
+    /// <param name="limit">Where the user picks what the addition is limited to.</param>
+    private Border TryCard(AiSkill skill, Func<SkillAddition?> typed, Func<SkillAddition>? trial = null, ComboBox? limit = null)
     {
-        var ask = new TextBox { PlaceholderText = _host.TryHint(skill) };
+        string Hinted() => _host.TryHint(skill with { Trying = trial?.Invoke() });
+        var ask = new TextBox { PlaceholderText = Hinted() };
+        // What it is tried on can depend on what it is for.
+        if (limit is not null)
+            limit.SelectionChanged += (_, _) => ask.PlaceholderText = Hinted();
         AutomationProperties.SetName(ask, "What to ask");
         var note = Hint("");
         note.IsVisible = false;
@@ -414,9 +430,11 @@ public sealed partial class SkillsPage : UserControl
             go!.Content = "Stop";
             try
             {
-                // Limited to one machine or program, it still has to be tried somewhere: here, and now.
-                var with = With(skill, addition with { OnlyFor = null, Program = null, Off = false });
-                var without = skill with { Additions = [.. skill.Additions.Where(b => b.Id != addition.Id)] };
+                // Limited to one machine or program, it still has to be tried somewhere: here, and now. Limited to one kind of
+                // work, it is tried on that.
+                var limited = addition.OnlyFor?.StartsWith(SkillChoice.Work, StringComparison.Ordinal) == true ? addition.OnlyFor : null;
+                var with = With(skill, addition with { OnlyFor = limited, Program = null, Off = false }) with { Trying = addition };
+                var without = skill with { Additions = [.. skill.Additions.Where(b => b.Id != addition.Id)], Trying = addition };
                 foreach (var (name, one) in new[] { ("Without it", without), ("With it", with) })
                 {
                     Say($"Asking the AI: {name.ToLowerInvariant()}…");

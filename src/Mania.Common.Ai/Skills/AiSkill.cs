@@ -44,6 +44,16 @@ public sealed partial record AiSkill(
     /// <summary>What the user added that concerns this program.</summary>
     public IReadOnlyList<SkillAddition> Additions { get; init; } = [];
 
+    /// <summary>The addition being tried on the AI Skills page, both for the answer with it and the one without it; otherwise null.</summary>
+    public SkillAddition? Trying { get; init; }
+
+    /// <summary>
+    /// Which of the skill's kinds of work shows what the addition being tried does, such as "work-journey"; null when any would.
+    /// </summary>
+    public string? WorkToTry => Trying is not { } a ? null
+        : new[] { a.OnlyFor }.Concat(Parts.FirstOrDefault(p => p.Id == a.Corrects)?.When ?? [])
+            .FirstOrDefault(w => w?.StartsWith(SkillChoice.Work, StringComparison.Ordinal) == true);
+
     /// <summary>A part by its id, whether or not it is for this moment. Throws when there is none: the program and its skill don't match.</summary>
     public SkillPart Part(string id) =>
         Parts.FirstOrDefault(p => p.Id == id) ?? throw new KeyNotFoundException($"The skill {Id} has no part {id}.");
@@ -95,7 +105,8 @@ public sealed partial record AiSkill(
     /// <summary>The user's corrections to a part, as the AI is given them; null when there are none.</summary>
     public string? Correction(string part, IReadOnlyCollection<string>? now = null)
     {
-        var all = Sent(now).Where(a => a.Corrects == part).Select(a => "CORRECTION FROM THE USER to what is said just above. Where they differ, follow this: " + Plain(a.Text)).ToList();
+        var lead = ForPicture(now) ? "In place of that, where they differ: " : "CORRECTION FROM THE USER to what is said just above. Where they differ, follow this: ";
+        var all = Sent(now).Where(a => a.Corrects == part).Select(a => lead + Plain(a.Text)).ToList();
         return all.Count == 0 ? null : string.Join("\n", all);
     }
 
@@ -104,6 +115,8 @@ public sealed partial record AiSkill(
         var all = Sent(now).Where(a => a.Corrects is null && a.Setting is null).ToList();
         if (all.Count == 0)
             return null;
+        if (ForPicture(now))
+            return string.Join("\n", all.Select(a => Plain(a.Text)));
         var text = new StringBuilder("\nADDED BY THE USER. Follow these as well; where one differs from the guidance above, follow the user's. The form of your answer stays as described above.");
         foreach (var (kind, heading) in new[]
                  {
@@ -121,11 +134,13 @@ public sealed partial record AiSkill(
         return text.ToString();
     }
 
+    private bool ForPicture(IReadOnlyCollection<string>? now) => Choices.Any(c => c.Picture && now?.Contains(c.Id) == true);
+
     private static string Plain(string text) => text.ReplaceLineEndings("\n").Trim();
 
     /// <summary>The additions in use that apply now, for as long as there is room.</summary>
     private IEnumerable<SkillAddition> Sent(IReadOnlyCollection<string>? now) => InRoom(Additions.Where(a =>
-        State(a) == SkillAdditionState.On && (a.OnlyFor is null || now?.Contains(a.OnlyFor) == true)).OrderBy(a => a.Setting is null));
+        State(a) == SkillAdditionState.On && (a.OnlyFor is null ? a.Corrects is not null || !ForPicture(now) : now?.Contains(a.OnlyFor) == true)).OrderBy(a => a.Setting is null));
 
     private static IEnumerable<SkillAddition> InRoom(IEnumerable<SkillAddition> additions)
     {
