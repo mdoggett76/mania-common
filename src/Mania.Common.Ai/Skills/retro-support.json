@@ -4,6 +4,18 @@
   "name": "Retro Support",
   "about": "Finds out why a game looks, sounds or runs wrong, and proposes changes that put it right.",
   "programs": ["retro-mania"],
+  "choices": [
+    { "id": "emulator-retroarch", "name": "RetroArch" },
+    { "id": "emulator-mame", "name": "MAME" },
+    { "id": "emulator-dolphin", "name": "Dolphin" },
+    { "id": "emulator-pcsx2", "name": "PCSX2" },
+    { "id": "emulator-rpcs3", "name": "RPCS3" },
+    { "id": "emulator-xenia", "name": "Xenia Canary" },
+    { "id": "emulator-xemu", "name": "xemu" },
+    { "id": "emulator-cemu", "name": "Cemu" },
+    { "id": "emulator-azahar", "name": "Azahar" },
+    { "id": "emulator-vita3k", "name": "Vita3K" }
+  ],
   "parts": [
     {
       "id": "role",

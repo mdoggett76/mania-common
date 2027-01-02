@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Mania.Common.Ai.Skills;
@@ -18,23 +20,115 @@ public enum SkillPartKind
 /// <param name="When">What must be so for it to be sent, such as "big-screen"; empty for always.</param>
 /// <param name="Settings">The settings this action may change; they take the place of {{settings}} in the text.</param>
 public sealed record SkillPart(
-    string Id, SkillPartKind Kind, string Title, string Text, string? Task, IReadOnlyList<string> When, IReadOnlyList<SkillSetting> Settings);
-
-/// <summary>An AI skill as one program has it: only the parts meant for that program.</summary>
-public sealed partial record AiSkill(string Id, string Name, string About, IReadOnlyList<SkillPart> Parts)
+    string Id, SkillPartKind Kind, string Title, string Text, string? Task, IReadOnlyList<string> When, IReadOnlyList<SkillSetting> Settings)
 {
+    /// <summary>A mark of this version of the part: it changes when what the AI is told does.</summary>
+    public string Version { get; } = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Text + "\n" + SkillSetting.List(Settings))))[..12];
+
+    /// <summary>The text for a person to read: the settings are listed, and what the program fills in is shown in brackets.</summary>
+    public string ForReading => AiSkill.InBrackets(Text.Replace("{{settings}}", SkillSetting.List(Settings), StringComparison.Ordinal)).Trim('\n');
+
+    /// <summary>A user can correct it. What only the program fills in, and work other than the skill's main one, can't be.</summary>
+    public bool CanBeCorrected => Task is null && !AiSkill.OnlyPlaceholder(Text);
+}
+
+/// <summary>An AI skill as one program has it: only the parts meant for that program, and what the user added.</summary>
+/// <param name="Programs">Every program the skill is assigned to.</param>
+/// <param name="Choices">What an addition can be limited to, such as Big Screen.</param>
+public sealed partial record AiSkill(
+    string Program, string Id, string Name, string About, IReadOnlyList<string> Programs, IReadOnlyList<SkillPart> Parts, IReadOnlyList<SkillChoice> Choices)
+{
+    /// <summary>The most characters of the user's own that go with one question: a model on the user's PC reads only so much at once.</summary>
+    public const int Room = 4000;
+
+    /// <summary>What the user added that concerns this program.</summary>
+    public IReadOnlyList<SkillAddition> Additions { get; init; } = [];
+
     /// <summary>A part by its id, whether or not it is for this moment. Throws when there is none: the program and its skill don't match.</summary>
     public SkillPart Part(string id) =>
         Parts.FirstOrDefault(p => p.Id == id) ?? throw new KeyNotFoundException($"The skill {Id} has no part {id}.");
 
+    public SkillAdditionState State(SkillAddition addition) =>
+        addition.Corrects is { } corrects && Parts.FirstOrDefault(p => p.Id == corrects) is var part && part is null ? SkillAdditionState.PartGone
+        : addition.Off ? SkillAdditionState.Off
+        : addition.Corrects is { } id && !addition.Seen.Contains(Part(id).Version) ? SkillAdditionState.PartChanged
+        : SkillAdditionState.On;
+
     /// <summary>
-    /// What the AI is told: the parts for a piece of work that apply now, in the skill's order, one under the other.
+    /// What the AI is told: the parts for a piece of work that apply now, in the skill's order, one under the other. A
+    /// user's correction follows the part it corrects, and the user's own parts come last.
     /// </summary>
     /// <param name="values">What goes in place of each {{placeholder}}. A line that is only a placeholder goes when its value is empty.</param>
     /// <param name="now">What is so at this moment; see <see cref="SkillPart.When"/>.</param>
-    public string Prompt(IReadOnlyDictionary<string, string>? values = null, IReadOnlyCollection<string>? now = null, string? task = null) =>
-        string.Join("\n", Parts.Where(p => p.Task == task && p.When.All(w => now?.Contains(w) == true))
-            .Select(p => Fill(p, values)).OfType<string>());
+    public string Prompt(IReadOnlyDictionary<string, string>? values = null, IReadOnlyCollection<string>? now = null, string? task = null)
+    {
+        var told = new List<string>();
+        foreach (var part in Parts.Where(p => p.Task == task && p.When.All(w => now?.Contains(w) == true)))
+        {
+            if (Fill(part, values) is { } text)
+                told.Add(text);
+            if (Correction(part.Id, now) is { } correction)
+                told.Add(correction);
+        }
+        if (task is null && Own(now) is { } own)
+            told.Add(own);
+        return string.Join("\n", told);
+    }
+
+    /// <summary>The user's corrections to a part, as the AI is given them; null when there are none.</summary>
+    public string? Correction(string part, IReadOnlyCollection<string>? now = null)
+    {
+        var all = Sent(now).Where(a => a.Corrects == part).Select(a => "CORRECTION FROM THE USER to what is said just above. Where they differ, follow this: " + Plain(a.Text)).ToList();
+        return all.Count == 0 ? null : string.Join("\n", all);
+    }
+
+    private string? Own(IReadOnlyCollection<string>? now)
+    {
+        var all = Sent(now).Where(a => a.Corrects is null).ToList();
+        if (all.Count == 0)
+            return null;
+        var text = new StringBuilder("\nADDED BY THE USER. Follow these as well; where one differs from the guidance above, follow the user's. The form of your answer stays as described above.");
+        foreach (var (kind, heading) in new[]
+                 {
+                     (SkillPartKind.Instruction, "Guidelines:"), (SkillPartKind.Topic, "What else you can help with, and what to know about it:"),
+                     (SkillPartKind.Action, "How to do it:"),
+                 })
+        {
+            var some = all.Where(a => a.Kind == kind).ToList();
+            if (some.Count == 0)
+                continue;
+            text.Append('\n').Append(heading);
+            foreach (var a in some)
+                text.Append("\n- ").Append(a.Title.Length > 0 ? a.Title + ": " : "").Append(Plain(a.Text).Replace("\n", "\n  "));
+        }
+        return text.ToString();
+    }
+
+    private static string Plain(string text) => text.ReplaceLineEndings("\n").Trim();
+
+    /// <summary>The additions in use that apply now, for as long as there is room.</summary>
+    private IEnumerable<SkillAddition> Sent(IReadOnlyCollection<string>? now)
+    {
+        var used = 0;
+        foreach (var addition in Additions.Where(a => State(a) == SkillAdditionState.On && (a.OnlyFor is null || now?.Contains(a.OnlyFor) == true)))
+        {
+            used += addition.Length;
+            if (used > Room)
+                yield break;
+            yield return addition;
+        }
+    }
+
+    /// <summary>
+    /// The most of <see cref="Room"/> that one question can use: what is always sent, and the most that can apply together
+    /// of what is limited. A game has one emulator and one machine, so of each kind ("emulator-", "machine-") only the fullest counts.
+    /// </summary>
+    public int Used() => Additions.Where(a => State(a) == SkillAdditionState.On).GroupBy(a => a.OnlyFor?.Split('-')[0] ?? "")
+        .Sum(kind => kind.GroupBy(a => a.OnlyFor).Max(same => same.Sum(a => a.Length)));
+
+    internal static string InBrackets(string text) => Placeholder().Replace(text, m => $"[{m.Groups[1].Value.Replace('-', ' ')}]");
+
+    internal static bool OnlyPlaceholder(string text) => Placeholder().Replace(text, "").Trim().Length == 0;
 
     /// <summary>One part's text with its placeholders filled. Null when nothing is left of it.</summary>
     private string? Fill(SkillPart part, IReadOnlyDictionary<string, string>? values)

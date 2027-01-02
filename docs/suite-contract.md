@@ -12,6 +12,7 @@ and never in a way that breaks a program already installed: programs update at d
 | `themes.json` | The theme catalogue | Theme Mania only | In use |
 | `suite.json` | The suite theme and the installed programs | Every program | In use |
 | `ai.json` | AI engine, models, keys, where Ollama is | Every program with AI | In use |
+| `skills.json` | What users added to the AI skills | Every program with AI | In use |
 | `updates.json` | When each program looks for its updates | Every program | In use |
 | `ollama\` | One Ollama and its models, unless `ai.json` names another folder | Every program with AI | In use |
 
@@ -164,6 +165,30 @@ When `ai.json` can't be read, is newer, or can't be written, the program goes on
   from the folder, with `OLLAMA_MODELS` set to its `models` folder.
 - A program stops only the Ollama it started, when it closes. Another program may have been using it, so check that it
   answers before each piece of work, and start it again if it doesn't.
+
+## skills.json
+
+What users added to the [AI skills](ai-skills.md). The skills themselves ship with each program and are never written here,
+so an update can't touch what a user added, and a user can't change what ships.
+
+```json
+{
+  "format": 1,
+  "additions": [
+    { "id": "5f0c2b7a91de", "skill": "theme-designer", "kind": "instruction", "title": "High contrast",
+      "text": "I like high contrast, so make it stronger than usual." },
+    { "id": "0a41c9e27b33", "skill": "retro-support", "kind": "topic", "title": "Our TV", "text": "...",
+      "corrects": "dolphin", "seen": ["3f9a01c2b4d5"] }
+  ]
+}
+```
+
+- `skill`, `kind`: the skill, and `instruction`, `topic` or `action`. An addition with a kind that isn't known is left alone.
+- `program`: the one program it is for. Missing for every program that has the skill.
+- `onlyFor`, `onlyForName`: what must be so for it to be used, such as `emulator-mame`, and that in words. Missing for always.
+- `corrects`: the id of the shipped part it puts right. `seen` holds the versions of that part the user has seen beside it.
+  If the part in a program is another version, the correction is not used there until the user says it is still needed.
+- `off`: `true` when the user switched it off.
 
 ## updates.json
 
