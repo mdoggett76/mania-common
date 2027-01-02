@@ -171,7 +171,7 @@ When `ai.json` can't be read, is newer, or can't be written, the program goes on
   which has the limit "kill on job close" and lets every program of this user in, as administrator or not. Whoever
   starts Ollama puts it in that job. The handle is never inherited. Windows then stops Ollama when the last handle is
   closed, also after a crash. Nobody stops it in any other way, except to replace its files.
-- A version from before this rule (Theme Mania 3.4.0, Retro Mania 3.9.0 and older) still stops the Ollama it started as it closes. The
+- A version from before this rule (Theme Mania 3.3.0, Retro Mania 3.9.0 and older) still stops the Ollama it started as it closes. The
   others then start it again.
 - An Ollama the user installed is used while it answers, and never stopped.
 
