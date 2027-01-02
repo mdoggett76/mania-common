@@ -38,6 +38,9 @@ string system = skill.Prompt(values, now: ["adjusting", "main-window"]);
 - `title`: what the user sees the part called.
 - `text`: what the AI is told, a line at a time. An empty line first separates the part from the one before.
 
+A skill may also have `choices`: what a user can limit an addition to, each with an `id` and a `name`, and `programs` when
+only some of the skill's programs know it. The program says which are so when it asks (`now`).
+
 A part may also have:
 
 - `programs`: only some of the skill's programs have it. Leave it out for a part they share.
@@ -57,6 +60,28 @@ A part may also have:
 - Either `choices` or `range`, never free text. `"decimals": true` lets a range take fractions.
 - `default`, `file` and `section`, where the program needs them.
 - No paths, accounts, network settings or button assignments.
+
+## What users add
+
+Users can add instructions, topics, actions and corrections to a skill. They can't make skills, or change or delete what
+ships. Their additions are in [`skills.json`](suite-contract.md#skillsjson) in the shared folder, never in a skill's file:
+
+```csharp
+var skill = SkillLibrary.Get("retro-mania", SkillLibrary.ThemeDesigner, SharedFolder.Default);
+```
+
+- Get the skill this way for every question, so that a change made in another program counts at once. Without the folder
+  it is the skill as it ships.
+- A correction goes straight after the part it is about, and the AI is told to follow it where the two differ. Other
+  additions go last, and only with the skill's main work. A part the program sends apart from `Prompt` needs
+  `Correction(id)` beside it.
+- 4,000 characters of additions can go with one question (`AiSkill.Room`), so that Ollama's small memory has room for the
+  rest. The page doesn't save more.
+- When an update changes the text of a part, corrections to it wait until the user has looked at them. Changing a
+  part's text for no reason therefore costs users a question.
+
+`SkillsPage` in `src/Mania.Common.Ai.Pages` is the page for all of this, made of Avalonia controls. The program gives it
+the names of its own styles, and the way to try a skill.
 
 ## What stays in the programs
 

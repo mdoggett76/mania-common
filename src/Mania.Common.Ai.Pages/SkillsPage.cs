@@ -324,6 +324,7 @@ public sealed class SkillsPage : UserControl
 
         var wrong = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold, IsVisible = false };
         void Say(string words) => (wrong.Text, wrong.IsVisible) = (words, words.Length > 0);
+        text.TextChanged += (_, _) => Say("");
         void Leave()
         {
             _trying?.Cancel();
@@ -333,7 +334,8 @@ public sealed class SkillsPage : UserControl
         inside.Add(wrong);
         var buttons = new List<Control>
         {
-            Button("Save", _host.Look.Primary, () =>
+            // Named in full: the window around the page may have a Save of its own.
+            Button(a.Corrects is not null ? "Save correction" : "Save " + kind, _host.Look.Primary, () =>
             {
                 var typed = Typed();
                 if (typed.Text.Length == 0)
