@@ -7,9 +7,10 @@ namespace Mania.Common.Ai;
 
 /// <summary>
 /// The one Ollama the Mania programs share, in a folder of its own: downloaded from Ollama's releases as its portable build,
-/// unpacked, and started by whichever program needs it first, which stops it again when it closes. Its models are kept in the same folder, so everything
+/// unpacked, and started by whichever program needs it first. It runs until the last program using it has closed, in whatever
+/// order they close (see <see cref="OllamaHold"/>). Its models are kept in the same folder, so everything
 /// the AI takes up is in one place and nothing is installed into Windows. An Ollama the user installed
-/// themselves is used as it is whenever it is running.
+/// themselves is used as it is whenever it is running, and never stopped.
 /// </summary>
 public sealed class OllamaLocal(HttpClient http, string folder, string downloadsFolder, string baseUrl = "http://localhost:11434") : IDisposable
 {
@@ -26,7 +27,13 @@ public sealed class OllamaLocal(HttpClient http, string folder, string downloads
     public const string DownloadSize = "about 1.8 GB";
     public const string InstalledSize = "about 3.6 GB";
 
+    private readonly Lock _life = new();
+    private OllamaHold? _hold;
     private Process? _started;
+    private bool _closed;
+
+    /// <summary>True when the one started here is under the hold, so that it is for the last program to stop.</summary>
+    private bool _shared;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public string Folder => folder;
@@ -72,10 +79,12 @@ public sealed class OllamaLocal(HttpClient http, string folder, string downloads
 
     /// <summary>
     /// Makes sure an Ollama is answering: one already running is left alone, otherwise the shared
-    /// copy is started. False when there is none to start, or it didn't come up.
+    /// copy is started. False when there is none to start, or it didn't come up. Either way the shared copy then keeps
+    /// running at least until this is disposed of, also when another program started it.
     /// </summary>
     public async Task<bool> EnsureRunningAsync(CancellationToken ct)
     {
+        Hold();
         if (await IsRunningAsync(ct).ConfigureAwait(false))
             return true;
         if (!IsInstalled)
@@ -85,31 +94,15 @@ public sealed class OllamaLocal(HttpClient http, string folder, string downloads
         {
             if (await IsRunningAsync(ct).ConfigureAwait(false))
                 return true;
-            if (_started is null or { HasExited: true })
-            {
-                Directory.CreateDirectory(ModelsFolder);
-                var start = new ProcessStartInfo(ExePath, "serve")
-                {
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    WorkingDirectory = folder,
-                };
-                start.Environment["OLLAMA_MODELS"] = ModelsFolder;
-                try
-                {
-                    _started = Process.Start(start);
-                }
-                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
-                {
-                    return false;
-                }
-            }
+            if (!StartIfStopped())
+                return false;
             // It takes a moment to open its port.
             for (var i = 0; i < 40; i++)
             {
                 if (await IsRunningAsync(ct).ConfigureAwait(false))
                     return true;
-                if (_started is null or { HasExited: true })
+                // Two programs may start one at the same moment. The second finds the port taken and ends, and the first one's is used.
+                if (HasStopped())
                     return false;
                 await Task.Delay(500, ct).ConfigureAwait(false);
             }
@@ -118,6 +111,55 @@ public sealed class OllamaLocal(HttpClient http, string folder, string downloads
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>Takes a share in the shared copy, so that it isn't stopped while this program is open.</summary>
+    private void Hold()
+    {
+        lock (_life)
+        {
+            if (!_closed)
+                _hold ??= OllamaHold.Take(folder);
+        }
+    }
+
+    private bool HasStopped()
+    {
+        lock (_life)
+            return _closed || (_started is null or { HasExited: true } && _hold is not { InUse: true });
+    }
+
+    /// <summary>Starts the shared copy unless the one started here is still going. False when it can't be started.</summary>
+    private bool StartIfStopped()
+    {
+        lock (_life)
+        {
+            // Closing waits for this, so nothing is started that nobody would stop.
+            if (_closed)
+                return false;
+            if (_started is { HasExited: false })
+                return true;
+            _started?.Dispose();
+            _started = null;
+            var start = new ProcessStartInfo(ExePath, "serve")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WorkingDirectory = folder,
+            };
+            start.Environment["OLLAMA_MODELS"] = ModelsFolder;
+            try
+            {
+                Directory.CreateDirectory(ModelsFolder);
+                _started = Process.Start(start);
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+            _shared = _started is not null && _hold is not null && _hold.Add(_started);
+            return _started is not null;
         }
     }
 
@@ -185,13 +227,17 @@ public sealed class OllamaLocal(HttpClient http, string folder, string downloads
             }
             File.Move(zip + ".part", zip, overwrite: true);
             progress.Report(("Unpacking Ollama…", 0.88));
-            // Ours must not be running while its files are replaced.
-            Stop();
-            await Task.Run(() =>
+            await _gate.WaitAsync(ct).ConfigureAwait(false);
+            try
             {
-                Directory.CreateDirectory(folder);
-                ZipFile.ExtractToDirectory(zip, folder, overwriteFiles: true);
-            }, ct).ConfigureAwait(false);
+                // It must not be running while its files are replaced.
+                StopForEveryone();
+                await Task.Run(() => Unpack(zip, folder), ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                _gate.Release();
+            }
         }
         catch (HttpRequestException e)
         {
@@ -222,22 +268,82 @@ public sealed class OllamaLocal(HttpClient http, string folder, string downloads
         return version;
     }
 
-    /// <summary>Stops the copy this program started, and only that one.</summary>
-    public void Stop()
+    /// <summary>
+    /// Unpacks Ollama with its program last. The other Mania programs start it as soon as they see that file, and must not
+    /// do so while what it needs is still missing.
+    /// </summary>
+    internal static void Unpack(string zip, string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+        var exe = Path.Combine(root, "ollama.exe");
+        File.Delete(exe);
+        using var archive = ZipFile.OpenRead(zip);
+        var ready = false;
+        foreach (var entry in archive.Entries)
+        {
+            var target = Path.GetFullPath(Path.Combine(root, entry.FullName));
+            if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The download holds a file that would land outside Ollama's folder.");
+            if (entry.Name.Length == 0)
+            {
+                Directory.CreateDirectory(target);
+                continue;
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            var program = string.Equals(target, exe, StringComparison.OrdinalIgnoreCase);
+            entry.ExtractToFile(program ? exe + ".new" : target, overwrite: true);
+            ready |= program;
+        }
+        if (ready)
+            File.Move(exe + ".new", exe, overwrite: true);
+    }
+
+    /// <summary>Stops the shared copy whichever Mania program started it. One the user installed is left alone.</summary>
+    private void StopForEveryone()
+    {
+        Hold();
+        lock (_life)
+        {
+            _hold?.StopAll();
+            StopStarted();
+        }
+    }
+
+    private void StopStarted()
     {
         try
         {
             if (_started is { HasExited: false })
+            {
                 _started.Kill(entireProcessTree: true);
+                _started.WaitForExit(5000);
+            }
         }
-        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException or AggregateException)
         {
         }
         _started?.Dispose();
         _started = null;
     }
 
-    public void Dispose() => Stop();
+    /// <summary>
+    /// Lets go of the shared copy as the program closes. It is stopped only when no other Mania program is using it; one
+    /// the user runs themselves is left alone.
+    /// </summary>
+    public void Dispose()
+    {
+        lock (_life)
+        {
+            _closed = true;
+            if (!_shared)
+                StopStarted();
+            _started?.Dispose();
+            _started = null;
+            _hold?.Dispose();
+            _hold = null;
+        }
+    }
 
     /// <summary>Downloads a model into Ollama, reporting how far it has got (0 to 1, or -1 while it isn't known).</summary>
     public static async Task PullAsync(HttpClient http, string model, IProgress<(string Status, double Fraction)> progress, CancellationToken ct,

@@ -163,8 +163,17 @@ When `ai.json` can't be read, is newer, or can't be written, the program goes on
   Models are never copied or downloaded again.
 - To use it: if anything answers on `http://localhost:11434`, use that, whoever started it. If not, start `ollama.exe serve`
   from the folder, with `OLLAMA_MODELS` set to its `models` folder.
-- A program stops only the Ollama it started, when it closes. Another program may have been using it, so check that it
-  answers before each piece of work, and start it again if it doesn't.
+- It runs for as long as any program that needs it is open, whichever started it. A program needs it while one of its
+  engines is `ollama` on this PC: it starts it when it opens, and looks every few seconds that it still answers
+  (`OllamaKeeper` in `Mania.Common.Ai`). A program added later does the same and is then counted like the others.
+- The last program to close stops it. For that, each holds open the Windows job object
+  `Local\Mania.Ollama.<first 16 hex digits of the SHA-256 of the folder's full path, in capitals, in UTF-8, with no \ at the end>`,
+  which has the limit "kill on job close" and lets every program of this user in, as administrator or not. Whoever
+  starts Ollama puts it in that job. The handle is never inherited. Windows then stops Ollama when the last handle is
+  closed, also after a crash. Nobody stops it in any other way, except to replace its files.
+- A version from before this rule (Theme Mania 3.3.0, Retro Mania 3.9.0 and older) still stops the Ollama it started as it closes. The
+  others then start it again.
+- An Ollama the user installed is used while it answers, and never stopped.
 
 ## skills.json
 
