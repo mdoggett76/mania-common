@@ -19,6 +19,9 @@ public sealed record SkillsHost(string Program, SharedFolder Folder, SkillsLook 
     /// <summary>More that an addition to a skill can be limited to, such as the machines in the library.</summary>
     public Func<AiSkill, IReadOnlyList<SkillChoice>> Choices { get; init; } = _ => [];
 
+    /// <summary>The programs whose settings a user can add to a skill; none for most skills.</summary>
+    public Func<AiSkill, IReadOnlyList<SettingsSource>> Settings { get; init; } = _ => [];
+
     /// <summary>
     /// Asks the AI with the skill as given, and returns its answer in words. Nothing is changed by it. Problems are
     /// AiChatException, in words for the user.
@@ -33,7 +36,7 @@ public sealed record SkillsHost(string Program, SharedFolder Folder, SkillsLook 
 /// The AI Skills page: what each skill is made of, and the user's own instructions, topics, actions and corrections. What
 /// ships can be read but not changed. Everything is saved as it is done, in the file the programs share.
 /// </summary>
-public sealed class SkillsPage : UserControl
+public sealed partial class SkillsPage : UserControl
 {
     private readonly SkillsHost _host;
     private readonly SkillAdditions _store;
@@ -144,7 +147,7 @@ public sealed class SkillsPage : UserControl
         Section(skill, SkillPartKind.Action, "ACTIONS", "How the AI does it: the steps it takes and the rules it keeps to.", "Add an action…");
         var gone = skill.Additions.Where(a => skill.State(a) == SkillAdditionState.PartGone).ToList();
         if (gone.Count > 0)
-            _body.Children.Add(Card([Text("CHECK THESE", _host.Look.Heading), Hint("An update took out the parts these corrected, so they are not used."), .. gone.Select(a => Mine(skill, a))]));
+            _body.Children.Add(Card([Text("CHECK THESE", _host.Look.Heading), Hint("An update took out the parts these belonged to, so they are not used."), .. gone.Select(a => Mine(skill, a))]));
     }
 
     private void Section(AiSkill skill, SkillPartKind kind, string heading, string about, string add)
@@ -153,10 +156,13 @@ public sealed class SkillsPage : UserControl
         foreach (var part in skill.Parts.Where(p => p.Kind == kind))
         {
             inside.Add(Shipped(part));
-            inside.AddRange(skill.Additions.Where(a => a.Corrects == part.Id).Select(a => Under(Mine(skill, a))));
+            inside.AddRange(skill.Additions.Where(a => a.Corrects == part.Id || a.SettingOf == part.Id).Select(a => Under(Mine(skill, a))));
         }
-        inside.AddRange(skill.Additions.Where(a => a.Kind == kind && a.Corrects is null).Select(a => Mine(skill, a)));
-        inside.Add(Row(Button(add, _host.Look.Plain, () => Edit(new SkillAddition(skill.Id, kind, "", ""), isNew: true))));
+        inside.AddRange(skill.Additions.Where(a => a.Kind == kind && a.Corrects is null && a.Setting is null).Select(a => Mine(skill, a)));
+        var buttons = Row(Button(add, _host.Look.Plain, () => Edit(new SkillAddition(skill.Id, kind, "", ""), isNew: true)));
+        if (kind == SkillPartKind.Action && _host.Settings(skill) is { Count: > 0 } sources)
+            buttons.Children.Add(Button("Add a setting…", _host.Look.Plain, () => AddSetting(skill, sources)));
+        inside.Add(buttons);
         _body.Children.Add(Card([.. inside]));
     }
 
@@ -197,6 +203,8 @@ public sealed class SkillsPage : UserControl
     /// <summary>One of the user's own.</summary>
     private Control Mine(AiSkill skill, SkillAddition a)
     {
+        if (a.Setting is not null)
+            return MySetting(skill, a, _host.Settings(skill));
         var state = skill.State(a);
         var title = a.Title.Length > 0 ? a.Title : a.Corrects is not null ? "Your correction" : "Yours";
         var notes = new List<string> { a.Corrects is not null ? "Your correction" : "Yours" };
@@ -213,14 +221,7 @@ public sealed class SkillsPage : UserControl
         {
             line.Children.Add(Button(a.Off ? "Switch on" : "Switch off", _host.Look.Link, () => Turn(skill, a), (a.Off ? "Switch on " : "Switch off ") + title));
         }
-        line.Children.Add(Button(_deleting == a.Id ? "Delete for good" : "Delete", _host.Look.Link, () =>
-        {
-            if (_deleting != a.Id)
-                _deleting = a.Id;
-            else
-                (_deleting, _problem) = (null, Saved(_store.Delete(a.Id)));
-            Show();
-        }, "Delete " + title));
+        line.Children.Add(DeleteButton(a, title));
         var all = new StackPanel { Spacing = 4, Children = { line, Text(a.Text) } };
         if (state == SkillAdditionState.PartChanged)
         {
@@ -233,6 +234,16 @@ public sealed class SkillsPage : UserControl
         }
         return all;
     }
+
+    /// <summary>Deletes an addition at the second press.</summary>
+    private Button DeleteButton(SkillAddition a, string title) => Button(_deleting == a.Id ? "Delete for good" : "Delete", _host.Look.Link, () =>
+    {
+        if (_deleting != a.Id)
+            _deleting = a.Id;
+        else
+            (_deleting, _problem) = (null, Saved(_store.Delete(a.Id)));
+        Show();
+    }, "Delete " + title);
 
     private string OnlyForName(AiSkill skill, SkillAddition a) =>
         skill.Choices.Concat(_host.Choices(skill)).FirstOrDefault(c => c.Id == a.OnlyFor)?.Name ?? a.OnlyForName ?? a.OnlyFor!;
@@ -376,7 +387,7 @@ public sealed class SkillsPage : UserControl
     }
 
     /// <summary>Asks the AI the same thing without the addition and with it, and shows both answers.</summary>
-    private Border TryCard(AiSkill skill, Func<SkillAddition> typed)
+    private Border TryCard(AiSkill skill, Func<SkillAddition?> typed)
     {
         var ask = new TextBox { PlaceholderText = _host.TryHint(skill) };
         AutomationProperties.SetName(ask, "What to ask");
@@ -393,8 +404,8 @@ public sealed class SkillsPage : UserControl
             }
             void Say(string words) => (note.Text, note.IsVisible) = (words, true);
             answers.Children.Clear();
-            var addition = typed() with { Off = false };
-            if (string.IsNullOrWhiteSpace(ask.Text) || addition.Text.Length == 0)
+            var addition = typed();
+            if (string.IsNullOrWhiteSpace(ask.Text) || addition is not { Text.Length: > 0 })
             {
                 Say("Write what to tell the AI above, and something to ask it here.");
                 return;
@@ -404,7 +415,7 @@ public sealed class SkillsPage : UserControl
             try
             {
                 // Limited to one machine or program, it still has to be tried somewhere: here, and now.
-                var with = With(skill, addition with { OnlyFor = null, Program = null });
+                var with = With(skill, addition with { OnlyFor = null, Program = null, Off = false });
                 var without = skill with { Additions = [.. skill.Additions.Where(b => b.Id != addition.Id)] };
                 foreach (var (name, one) in new[] { ("Without it", without), ("With it", with) })
                 {

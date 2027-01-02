@@ -50,9 +50,26 @@ public sealed partial record AiSkill(
 
     public SkillAdditionState State(SkillAddition addition) =>
         addition.Corrects is { } corrects && Parts.FirstOrDefault(p => p.Id == corrects) is var part && part is null ? SkillAdditionState.PartGone
+        : addition.Setting is not null && Parts.FirstOrDefault(p => p.Id == addition.SettingOf) is var action && action is null ? SkillAdditionState.PartGone
+        : addition.Setting is { } setting && Part(addition.SettingOf!).Settings.Any(s => Same(s, setting)) ? SkillAdditionState.BuiltIn
         : addition.Off ? SkillAdditionState.Off
         : addition.Corrects is { } id && !addition.Seen.Contains(Part(id).Version) ? SkillAdditionState.PartChanged
         : SkillAdditionState.On;
+
+    private static bool Same(SkillSetting one, SkillSetting other) => one.Key.Equals(other.Key, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The settings an action may change: the ones that ship, then the user's own.</summary>
+    public IReadOnlyList<SkillSetting> Settings(string part)
+    {
+        var all = Part(part).Settings.ToList();
+        foreach (var addition in InRoom(Additions.Where(a => a.Setting is not null && State(a) == SkillAdditionState.On)))
+        {
+            // Two of one name: the first is used, as an answer names a setting by its key alone.
+            if (addition.SettingOf == part && !all.Any(s => Same(s, addition.Setting!)))
+                all.Add(addition.Offered!);
+        }
+        return all;
+    }
 
     /// <summary>
     /// What the AI is told: the parts for a piece of work that apply now, in the skill's order, one under the other. A
@@ -84,7 +101,7 @@ public sealed partial record AiSkill(
 
     private string? Own(IReadOnlyCollection<string>? now)
     {
-        var all = Sent(now).Where(a => a.Corrects is null).ToList();
+        var all = Sent(now).Where(a => a.Corrects is null && a.Setting is null).ToList();
         if (all.Count == 0)
             return null;
         var text = new StringBuilder("\nADDED BY THE USER. Follow these as well; where one differs from the guidance above, follow the user's. The form of your answer stays as described above.");
@@ -107,10 +124,13 @@ public sealed partial record AiSkill(
     private static string Plain(string text) => text.ReplaceLineEndings("\n").Trim();
 
     /// <summary>The additions in use that apply now, for as long as there is room.</summary>
-    private IEnumerable<SkillAddition> Sent(IReadOnlyCollection<string>? now)
+    private IEnumerable<SkillAddition> Sent(IReadOnlyCollection<string>? now) => InRoom(Additions.Where(a =>
+        State(a) == SkillAdditionState.On && (a.OnlyFor is null || now?.Contains(a.OnlyFor) == true)).OrderBy(a => a.Setting is null));
+
+    private static IEnumerable<SkillAddition> InRoom(IEnumerable<SkillAddition> additions)
     {
         var used = 0;
-        foreach (var addition in Additions.Where(a => State(a) == SkillAdditionState.On && (a.OnlyFor is null || now?.Contains(a.OnlyFor) == true)))
+        foreach (var addition in additions)
         {
             used += addition.Length;
             if (used > Room)
@@ -133,7 +153,7 @@ public sealed partial record AiSkill(
     /// <summary>One part's text with its placeholders filled. Null when nothing is left of it.</summary>
     private string? Fill(SkillPart part, IReadOnlyDictionary<string, string>? values)
     {
-        string Value(string name) => name == "settings" ? SkillSetting.List(part.Settings)
+        string Value(string name) => name == "settings" ? SkillSetting.List(Settings(part.Id))
             : values is not null && values.TryGetValue(name, out var value) ? value.ReplaceLineEndings("\n").TrimEnd('\n')
             : throw new KeyNotFoundException($"The skill {Id} needs a value for {name} in {part.Id}.");
         var lines = new List<string>();

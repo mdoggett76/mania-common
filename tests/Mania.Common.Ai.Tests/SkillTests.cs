@@ -189,3 +189,91 @@ public sealed class SkillAdditionTests : IDisposable
         Assert.Contains("new", File.ReadAllText(_shared.Folder.SkillsFile));
     }
 }
+
+public sealed class SkillSettingAdditionTests : IDisposable
+{
+    private readonly TempShared _shared = new();
+
+    public void Dispose() => _shared.Dispose();
+
+    private SkillAdditions Store => new(_shared.Folder);
+
+    private AiSkill Support => SkillLibrary.Get("retro-mania", SkillLibrary.RetroSupport, _shared.Folder);
+
+    private static SkillAddition Mine(string part, SkillSetting setting, string does = "what it does") =>
+        new(SkillLibrary.RetroSupport, SkillPartKind.Action, setting.Key, does) { SettingOf = part, Setting = setting };
+
+    private static SkillSetting Skew => new("audio_max_timing_skew", "") { Least = 0, Most = 0.5m, Decimals = true };
+
+    [Fact]
+    public void A_setting_joins_the_ones_that_ship_and_the_ai_is_told_of_it()
+    {
+        Assert.True(Store.Save(Mine("retroarch-settings", Skew, "how far the speed\nmay change")));
+        var dolphin = new SkillSetting("BorderlessFullscreen", "", null, "GFX.ini", "Settings") { Choices = ["True", "False"] };
+        Assert.True(Store.Save(Mine("dolphin-settings", dolphin)));
+
+        var shipped = SkillLibrary.Get("retro-mania", SkillLibrary.RetroSupport);
+        var all = Support.Settings("retroarch-settings");
+        Assert.Equal(shipped.Settings("retroarch-settings").Count + 1, all.Count);
+        Assert.True(all[^1].Accepts("0.25"));
+        Assert.False(all[^1].Accepts("0.6"));
+        Assert.Contains("\n- audio_max_timing_skew: how far the speed may change; 0 to 0.5\n", Support.Prompt());
+        Assert.DoesNotContain("ADDED BY THE USER", Support.Prompt());
+        Assert.DoesNotContain("BorderlessFullscreen", Support.Prompt());                     // Dolphin's are sent only with a Dolphin game
+        Assert.Equal(dolphin with { Meaning = "what it does" }, Support.Settings("dolphin-settings")[^1] with { Choices = dolphin.Choices });
+        Assert.Equal(["True", "False"], Support.Settings("dolphin-settings")[^1].Choices);
+
+        foreach (var a in Store.All())
+            Store.Save(a with { Off = true });
+        Assert.Equal(shipped.Prompt(), Support.Prompt());
+        Assert.Equal(shipped.Settings("dolphin-settings").Count, Support.Settings("dolphin-settings").Count);
+    }
+
+    [Fact]
+    public void A_setting_that_ships_later_is_used_in_place_of_the_users()
+    {
+        var mine = Mine("retroarch-settings", new("Audio_Latency", "") { Least = 1, Most = 9999 });
+        Store.Save(mine);
+        Assert.Equal(SkillAdditionState.BuiltIn, Support.State(mine));
+        Assert.False(Support.Settings("retroarch-settings").Single(s => s.Key.Equals("audio_latency", StringComparison.OrdinalIgnoreCase)).Accepts("9999"));
+        Assert.Equal(SkillAdditionState.PartGone, Support.State(Mine("gone", Skew)));
+    }
+
+    [Theory]
+    [InlineData("savefile_directory", ""), InlineData("ISOPath0", "General"), InlineData("cheevos_enable", ""), InlineData("netplay_port", ""), InlineData("input_player1_a", "")]
+    [InlineData("Enabled", "Achievements"), InlineData("Cross", "Pad1"), InlineData("EthApi", "DEV9/Eth"), InlineData("PSN status", "Net"), InlineData("autoboot_command", "")]
+    [InlineData("user-id", ""), InlineData("UserName", ""), InlineData("http", ""), InlineData("gl_lib", ""), InlineData("stdin_cmd_enable", ""), InlineData("sort_savefiles_enable", ""), InlineData("camera_allow", ""), InlineData("config_save_on_exit", ""), InlineData("a\nb", ""), InlineData("a=b", ""), InlineData("x", "a]\n[b"), InlineData("", "")]
+    public void Private_or_odd_names_are_refused(string key, string section)
+    {
+        Assert.NotNull(SettingRules.Problem(new SkillSetting(key, "", null, "", section) { Least = 0, Most = 1 }));
+        Assert.False(SettingRules.CanBeAdded(key, section, "1"));
+    }
+
+    [Theory]
+    [InlineData("audio_max_timing_skew", ""), InlineData("EFBScale", "Hacks"), InlineData("UserHacks_AutoFlushLevel", "EmuCore/GS"), InlineData("Resolution Scale", "Video")]
+    [InlineData("support_hdr", ""), InlineData("v-sync", ""), InlineData("beam_width_min", ""), InlineData("layout.fullscreen", "display")]
+    public void Ordinary_names_are_taken(string key, string section) => Assert.True(SettingRules.CanBeAdded(key, section, "1"));
+
+    [Fact]
+    public void Values_are_plain_words_and_numbers()
+    {
+        static string? Say(params string[] choices) => SettingRules.Problem(new SkillSetting("quality", "") { Choices = choices });
+        Assert.Null(Say("Auto 4:3/3:2", "16:9", "-1", "Stretch to Window", "x2 (fast)"));
+        foreach (var odd in new[] { "C:\\x", "c:/x", "/etc", "..", "a\nb", "\"", "#", "-exec", "", " ", "http://x", "%TEMP%", "evil.dll", "slot-mask.png", new string('a', 41), "on\n" })
+            Assert.NotNull(Say("fine", odd));
+        Assert.NotNull(Say("one"));
+        Assert.NotNull(Say("On", "on"));
+        Assert.NotNull(Say([.. Enumerable.Range(0, 21).Select(i => "v" + i)]));
+        Assert.NotNull(SettingRules.Problem(new SkillSetting("quality", "") { Least = 1, Most = 1 }));
+        Assert.NotNull(SettingRules.Problem(new SkillSetting("quality", "", null, "..\\x.ini") { Least = 0, Most = 1 }));
+    }
+
+    [Fact]
+    public void A_setting_written_into_the_file_by_hand_keeps_to_the_same_rules()
+    {
+        Store.Save(Mine("retroarch-settings", Skew));
+        Store.Save(Mine("retroarch-settings", new("system_directory", "") { Choices = ["a", "b"] }));
+        Store.Save(Mine("retroarch-settings", new("video_x", "") { Choices = ["a", "C:\\b"] }));
+        Assert.Equal("audio_max_timing_skew", Assert.Single(Store.All()).Setting!.Key);
+    }
+}

@@ -46,7 +46,7 @@ public static class SkillLibrary
         var file = Files.Value.First(f => SharedJson.Text(f, "id") == addition.Skill);
         bool Elsewhere(string list, string? id) => id is not null && (file[list] as JsonArray)?.FirstOrDefault(p => SharedJson.Text(p, "id") == id) is { } found
             && found["programs"] is { } only && !Strings(only).Contains(program);
-        return !Elsewhere("parts", addition.Corrects) && !Elsewhere("choices", addition.OnlyFor);
+        return !Elsewhere("parts", addition.Corrects) && !Elsewhere("parts", addition.SettingOf) && !Elsewhere("choices", addition.OnlyFor);
     }
 
     private static JsonObject Open(string resource)
