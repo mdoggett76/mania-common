@@ -38,6 +38,8 @@ public sealed class SkillAdditions(SharedFolder folder)
         Set("onlyForName", addition.OnlyForName);
         Set("corrects", addition.Corrects);
         Set("seen", addition.Seen.Count == 0 ? null : new JsonArray([.. addition.Seen.Select(s => (JsonNode)s)]));
+        Set("settingOf", addition.Setting is null ? null : addition.SettingOf);
+        Set("setting", addition.Setting is { } setting ? Written(setting) : null);
         Set("off", addition.Off ? true : null);
     });
 
@@ -63,11 +65,55 @@ public sealed class SkillAdditions(SharedFolder folder)
         });
     }
 
+    private static JsonObject Written(SkillSetting s)
+    {
+        var written = new JsonObject { ["key"] = s.Key };
+        if (s.File.Length > 0)
+            written["file"] = s.File;
+        if (s.Section.Length > 0)
+            written["section"] = s.Section;
+        if (s.Choices.Count > 0)
+            written["choices"] = new JsonArray([.. s.Choices.Select(c => (JsonNode)c)]);
+        else
+            written["range"] = new JsonArray(s.Least, s.Most);
+        if (s.Decimals)
+            written["decimals"] = true;
+        return written;
+    }
+
+    /// <summary>A setting the user added. Null when it can't be understood, or is one that may not be added, however it got into the file.</summary>
+    private static SkillSetting? Setting(JsonNode? entry)
+    {
+        if (entry is not JsonObject || SharedJson.Text(entry, "key") is not { } key)
+            return null;
+        var setting = new SkillSetting(key, "", null, SharedJson.Text(entry, "file") ?? "", SharedJson.Text(entry, "section") ?? "");
+        if (entry["choices"] is JsonArray choices)
+        {
+            setting = setting with { Choices = [.. choices.OfType<JsonValue>().Select(v => v.TryGetValue<string>(out var s) ? s : "")] };
+            if (setting.Choices.Count == 0)
+                return null;
+        }
+        else if (entry["range"] is JsonArray { Count: 2 } range && Number(range[0]) is { } least && Number(range[1]) is { } most)
+        {
+            setting = setting with { Least = least, Most = most, Decimals = entry["decimals"] is JsonValue d && d.TryGetValue<bool>(out var yes) && yes };
+        }
+        else
+        {
+            return null;
+        }
+        return SettingRules.Problem(setting) is null ? setting : null;
+    }
+
+    private static decimal? Number(JsonNode? node) => node is JsonValue v && v.TryGetValue<decimal>(out var number) ? number : null;
+
     private static SkillAddition? One(JsonNode? entry)
     {
         if (SharedJson.Text(entry, "id") is not { Length: > 0 } id || SharedJson.Text(entry, "skill") is not { } skill
             || !Enum.TryParse<SkillPartKind>(SharedJson.Text(entry, "kind"), ignoreCase: true, out var kind) || !Enum.IsDefined(kind)
             || SharedJson.Text(entry, "text") is not { Length: > 0 } text)
+            return null;
+        var setting = Setting(entry!["setting"]);
+        if (setting is null && entry["setting"] is not null)
             return null;
         return new SkillAddition(skill, kind, SharedJson.Text(entry, "title") ?? "", text)
         {
@@ -77,6 +123,8 @@ public sealed class SkillAdditions(SharedFolder folder)
             OnlyForName = SharedJson.Text(entry, "onlyForName"),
             Corrects = SharedJson.Text(entry, "corrects"),
             Seen = entry!["seen"] is JsonArray seen ? [.. seen.OfType<JsonValue>().Select(v => v.TryGetValue<string>(out var s) ? s : null).OfType<string>()] : [],
+            SettingOf = setting is null ? null : SharedJson.Text(entry, "settingOf") ?? "",
+            Setting = setting,
             Off = entry["off"] is JsonValue v && v.TryGetValue<bool>(out var off) && off,
         };
     }

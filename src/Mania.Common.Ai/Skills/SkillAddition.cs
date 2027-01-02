@@ -27,11 +27,22 @@ public sealed record SkillAddition(string Skill, SkillPartKind Kind, string Titl
     /// </summary>
     public IReadOnlyList<string> Seen { get; init; } = [];
 
+    /// <summary>
+    /// The shipped action this adds a setting to, such as "dolphin-settings", and the setting. <see cref="Text"/> says what it
+    /// does. Both are null for anything that is not a setting.
+    /// </summary>
+    public string? SettingOf { get; init; }
+
+    public SkillSetting? Setting { get; init; }
+
+    /// <summary>The setting as the AI is told of it; null when this is not one.</summary>
+    public SkillSetting? Offered => Setting is { } s ? s with { Meaning = string.Join(' ', Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) } : null;
+
     /// <summary>The user switched it off.</summary>
     public bool Off { get; init; }
 
     /// <summary>How much of the room for additions it takes, in characters.</summary>
-    public int Length => Title.Length + Text.Length;
+    public int Length => Offered is { } setting ? SkillSetting.List([setting]).Length : Title.Length + Text.Length;
 }
 
 /// <summary>What becomes of an addition in this program.</summary>
@@ -45,6 +56,9 @@ public enum SkillAdditionState
 
     /// <summary>The part it corrects no longer ships. It is not used.</summary>
     PartGone,
+
+    /// <summary>The setting ships now, so the shipped one is used in place of the user's.</summary>
+    BuiltIn,
 }
 
 /// <summary>Something an addition can be limited to.</summary>

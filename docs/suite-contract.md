@@ -178,7 +178,10 @@ so an update can't touch what a user added, and a user can't change what ships.
     { "id": "5f0c2b7a91de", "skill": "theme-designer", "kind": "instruction", "title": "High contrast",
       "text": "I like high contrast, so make it stronger than usual." },
     { "id": "0a41c9e27b33", "skill": "retro-support", "kind": "topic", "title": "Our TV", "text": "...",
-      "corrects": "dolphin", "seen": ["3f9a01c2b4d5"] }
+      "corrects": "dolphin", "seen": ["3f9a01c2b4d5"] },
+    { "id": "77d1be0c42fa", "skill": "retro-support", "kind": "action", "title": "audio_max_timing_skew",
+      "text": "how far the speed may drift to keep picture and sound together", "settingOf": "retroarch-settings",
+      "setting": { "key": "audio_max_timing_skew", "range": [0, 0.5], "decimals": true } }
   ]
 }
 ```
@@ -188,6 +191,10 @@ so an update can't touch what a user added, and a user can't change what ships.
 - `onlyFor`, `onlyForName`: what must be so for it to be used, such as `emulator-mame`, and that in words. Missing for always.
 - `corrects`: the id of the shipped part it puts right. `seen` holds the versions of that part the user has seen beside it.
   If the part in a program is another version, the correction is not used there until the user says it is still needed.
+- `setting`, `settingOf`: a setting of another program that the AI may change, and the id of the shipped action it joins, such as
+  `dolphin-settings`. `text` then says what the setting does. `setting` is written as in a skill's file, with `key`, `file`,
+  `section`, and `choices` or `range`. One that breaks the rules in [ai-skills.md](ai-skills.md#what-users-add) is left alone and not used,
+  however it got into the file. If the same setting ships later, the shipped one is used.
 - `off`: `true` when the user switched it off.
 
 ## updates.json

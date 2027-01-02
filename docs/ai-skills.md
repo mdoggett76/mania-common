@@ -77,6 +77,10 @@ var skill = SkillLibrary.Get("retro-mania", SkillLibrary.ThemeDesigner, SharedFo
   `Correction(id)` beside it.
 - 4,000 characters of additions can go with one question (`AiSkill.Room`), so that Ollama's small memory has room for the
   rest. The page doesn't save more.
+- A user can also add a setting of another program to an action that has settings. `AiSkill.Settings(part)` gives the shipped ones and
+  the user's together; a program must get them this way each time, and not keep them. `SettingRules` says what a user's setting may
+  be: on or off, a number within limits, or one of some plain words. Never anything to do with folders, files, accounts, networks,
+  controls, saved games or commands. The program must make sure that the setting really exists (`SkillsHost.Settings`).
 - When an update changes the text of a part, corrections to it wait until the user has looked at them. Changing a
   part's text for no reason therefore costs users a question.
 
